@@ -91,3 +91,22 @@ the metadata will be built from (titles, captions and every track and artist nam
 already had metadata, it gave the guard's verdict on every one, with no misses and no extra flags; only then was
 it trusted to drop unrendered items from the queue. The render lane reads the drop list before each item, so an
 addition takes effect without restarting it.
+
+## 11. Find a shrinking disk by who is writing, not by what is large
+
+Free space fell by about 4 GB an hour on the machine that holds the finished renders. The largest files and the
+page file were the first suspects; neither grew while the drop continued. Sampling each process's cumulative
+write count twice, a few minutes apart, and then listing the open files of the top writer found the cause in
+one pass: a background job had started the interpreter with no script, so it fell into the interactive prompt.
+With no console attached the prompt failed on every redraw and wrote the same error again, about 1 MB a second,
+into the job's log, which had reached 34 GB. Stopping the job and deleting the log returned the space at once.
+Two rules came out of it: feed a background interpreter a script file, never an empty pipe, and measure free
+space with one tool in one unit (a GB and GiB mix made a steady drain look bursty).
+
+## 12. A transfer that reports success can still deliver nothing
+
+Two of four finished renders came back as empty streams over the same slow link: the remote render had exited
+cleanly, but the archive stream carrying it home arrived with no bytes, and the unpacker said only that the
+input was not an archive. The render itself was intact on the far side and a second transfer fetched it with a
+matching checksum. The download step now retries, and a render is passed on for review only after its local
+checksum has been compared with the remote copy and it has decoded to the end.

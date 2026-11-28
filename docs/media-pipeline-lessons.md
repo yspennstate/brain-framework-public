@@ -110,3 +110,14 @@ cleanly, but the archive stream carrying it home arrived with no bytes, and the 
 input was not an archive. The render itself was intact on the far side and a second transfer fetched it with a
 matching checksum. The download step now retries, and a render is passed on for review only after its local
 checksum has been compared with the remote copy and it has decoded to the end.
+
+## 13. A probe that waits less than the link takes reads a slow machine as a dead one
+
+A remote render machine reached over a relayed private network answered handshakes in 13 to 38 seconds, while
+every check in the pipeline gave up after 20. One check in three failed on a machine that was up, and because the
+reachability test and the readiness test each tried only once, a single slow handshake counted as a failure. Two
+of those in a row stopped the render lane, and when the next reel's upload failed the lane ended without a line
+in its log, since it simply had nothing left to render. Three changes fixed it: the connect timeout was set from
+the measured handshake time rather than a round number, every remote check goes through the same retrying call
+as the transfers, and a small keeper waits for the machine to answer and then relaunches the lane, so an outage
+pauses the work instead of ending it.

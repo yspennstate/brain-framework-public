@@ -35,3 +35,22 @@ What to do:
 - After any change to the command, run it once and read the whole output by eye, against a case where the answer is
   known to be yes.
 - Do not pass `-s` (or `-I`) to a script that needs packages from the user site.
+
+## 3. Count every stage of a queue before you name the bottleneck
+
+A pipeline renders items, sends each one to a reviewer, and publishes it once the reviewer signs off. Output was low,
+and the first diagnosis was that review was too slow, because the publish step's log was full of "no sign-off yet".
+Counting each stage told a different story. Of about 250 rendered items only 80 had ever been sent for review. The
+rest were not waiting on a reviewer at all. Nobody had asked for them, and the "no sign-off" lines covered both cases.
+
+A second fault sat in the same step. Items were dealt in turn to every name on the reviewer list, including a reviewer
+who had declined the work, so a share of each batch went to someone who would never answer.
+
+What to do:
+
+- Before naming the slow stage, count how many items sit at each stage: made, sent, signed off, published. A log line
+  that means "not ready" usually lumps together "waiting on someone" and "never asked".
+- Hand work only to workers who have said yes. Keep that list in a file the sender reads, and add a name only when
+  the yes arrives.
+- A freshness check that compares an item's time against its inputs should fail closed when an input is missing. A
+  missing file passes an "older than all of these" test unless the code says otherwise.

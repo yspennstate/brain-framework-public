@@ -96,3 +96,21 @@ until a picture has been drawn from it.
 A second trap sits beside the first: a review that checks one thing (here, that no child is in danger) produces a
 receipt that reads like a general pass. Write on the receipt what was checked, so that a later failure of a different
 kind is not mistaken for something the review already cleared.
+
+## A name in a prompt does not put that person in the picture
+
+Short music films carried one picture per song, each labelled with the performer and the year. The prompts named the
+performer, and the review checked only that no child was shown in danger. When someone finally compared the pictures
+with the people named under them, most failed: well-known Black jazz singers drawn white, a male flautist drawn as a
+woman, a Scottish percussionist drawn East Asian. An image model given a famous name tends to draw a generic person in
+the right setting, and the label under the picture makes the error look like a statement of fact.
+
+Two changes held. The prompt now says plainly how the person looked at that age (race, sex, approximate age, the
+instrument), taken from the public record, and refuses to build a card whose year falls before the person could have
+been performing, so a wrong year cannot turn into a picture of a child. And publishing now waits on a separate pass
+that looks only at likeness, written as its own mark in the film's folder, so the older safety pass cannot be read as
+covering it.
+
+The general point is about sampling. The first spot check failed fifteen of twenty-one items. At that rate the
+question is no longer which items to fix but whether anything of that kind should go out before it is checked, and the
+right first move is to stop the line, then fix and recheck item by item.

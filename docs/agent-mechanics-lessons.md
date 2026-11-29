@@ -67,3 +67,16 @@ instruction (cite it), a measured failure (cite the record), or an agent's own h
 instructions under the words of the decision as well as the words of the rule; here the rule said "living person"
 while the instruction said "real faces". A rule whose only source is an agent's notes is a question for the operator,
 not a hold.
+
+## A fixed tail in a prompt template can overrule the scene it follows
+
+A picture builder joined each card's scene to one shared style paragraph. The paragraph ended by asking for "ordinary
+invented people, never a musician or real public figure". The scenes, written by another tool, described each named
+performer only by role ("a young trumpeter"). Together the two produced pictures in which famous performers were drawn
+as strangers, some of them visibly the wrong person, while every picture passed its own review because the review read
+the scene and not the finished prompt.
+
+What fixed it was small: when a card names a real person, the builder now opens the prompt with that person and their
+year and drops the clause that forbade them. Two habits would have caught it earlier. Review the prompt exactly as the
+model receives it, not the part one tool wrote. And when a template carries a prohibition, record who asked for it and
+when, so a later instruction that reverses it can find it and remove it.

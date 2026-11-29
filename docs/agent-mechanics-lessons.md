@@ -80,3 +80,19 @@ What fixed it was small: when a card names a real person, the builder now opens 
 year and drops the clause that forbade them. Two habits would have caught it earlier. Review the prompt exactly as the
 model receives it, not the part one tool wrote. And when a template carries a prohibition, record who asked for it and
 when, so a later instruction that reverses it can find it and remove it.
+
+## A redraw is a change to the queue, not to the picture file
+
+A picture pipeline kept a shared queue of rows (id, destination, prompt), and a worker drew every row whose destination
+file was missing. When a picture came out wrong, the obvious fix was to delete the file and let the worker draw it
+again. It did, from the same row, with the same prompt, and the same wrong picture came back. The planning step that
+would have written a better prompt skipped the card because its id was already queued.
+
+A redraw has three parts, done together under the queue's lock: remove or rewrite the old row, move the old file aside
+(not delete it, so a reviewer can compare), and build the new row through the same code that builds every other row.
+Then try it on one card and look at the result before queueing the rest. A fix that changes a prompt has not been tested
+until a picture has been drawn from it.
+
+A second trap sits beside the first: a review that checks one thing (here, that no child is in danger) produces a
+receipt that reads like a general pass. Write on the receipt what was checked, so that a later failure of a different
+kind is not mistaken for something the review already cleared.

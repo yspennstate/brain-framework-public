@@ -54,3 +54,16 @@ What to do:
   the yes arrives.
 - A freshness check that compares an item's time against its inputs should fail closed when an input is missing. A
   missing file passes an "older than all of these" test unless the code says otherwise.
+
+## A rule must name its source before it holds work
+
+A reviewer agent proposed holding a batch under a rule it carried in its own notes. The coordinator searched for an
+earlier ruling, found none, and adopted the rule for the whole series. A second reviewer then cited a standing
+instruction from the operator that said the opposite. The holds went on and came off within ten minutes, and no
+output was affected, but only because the uploads had not yet started.
+
+The fix is a lookup order, not more caution. Before a rule blocks work, find where it came from: an operator
+instruction (cite it), a measured failure (cite the record), or an agent's own habit. Search the operator's
+instructions under the words of the decision as well as the words of the rule; here the rule said "living person"
+while the instruction said "real faces". A rule whose only source is an agent's notes is a question for the operator,
+not a hold.

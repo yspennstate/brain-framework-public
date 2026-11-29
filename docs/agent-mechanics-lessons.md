@@ -114,3 +114,17 @@ covering it.
 The general point is about sampling. The first spot check failed fifteen of twenty-one items. At that rate the
 question is no longer which items to fix but whether anything of that kind should go out before it is checked, and the
 right first move is to stop the line, then fix and recheck item by item.
+
+## A count from a narrow scan is not the count
+
+After a review banned a handful of pictures, a scan looked for those pictures among published items and reported how
+many still needed to come down. The number was reported as the size of the problem. A second scan, run against every
+banned picture and every published item, found roughly eight times as many, most of them carrying pictures banned
+earlier in the day. The first scan was correct about what it searched; the mistake was reporting its result as if it
+had searched everything.
+
+Two habits fix this. Before stating a total, run the check over the whole set it claims to cover, and say in the same
+sentence what that set is ("every item stored on this machine", not "every item"). And when a fix is limited by a
+shared budget, such as a daily API allowance that both publishing and withdrawal draw on, order the remaining work by
+severity and hold the cheaper-to-defer work until the urgent list is done. Otherwise the budget runs out in alphabetical
+order, and the worst items can wait another day.

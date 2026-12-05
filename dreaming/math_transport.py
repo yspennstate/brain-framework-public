@@ -98,8 +98,8 @@ def hold_state(now=None):
     return True, h
 
 
-# A HOLD SET WHILE A RUN IS UNDER WAY STOPS THAT RUN BEFORE ITS NEXT WRITE (29 Sep).
-# A run checked the hold once, then scanned (a full pass reads every
+# A HOLD SET WHILE A RUN IS UNDER WAY STOPS THAT RUN BEFORE ITS NEXT WRITE (29 Sep, scheduled audit account04/B19,
+# B19-R79-TRANSPORT-HOLD-CHECK-TOCTOU-20260929). A run checked the hold once, then scanned (a full pass reads every
 # memory) and wrote; a hold set during the scan did not stop it. Now every write of a run - one memory's claim with its
 # ledger and queue rows, a queue row, the prefilter rebuild, the claim vectors, the state file - happens under WRITE_LOCK
 # after the hold is read again, and `hold` writes its file under the same lock. A write therefore either finishes before
@@ -114,12 +114,52 @@ class HeldMidRun(Exception):
     """A hold came into force after the run's first check; nothing more may be written."""
 
 
+def _lift_priority():
+    """While the write lock is held this process does not run below Normal priority (Windows only).
+
+    Task Scheduler starts the 15-minute pass at BelowNormal. On 12 Nov 2026, with every core busy, that pass got about
+    0.3 pct of a core while it held the lock through the prefilter rebuild: 1 h 55 min, and every manual ingest was
+    refused after its 120 s wait. A job that holds a lock others wait on must not be the lowest-priority job on the box.
+    Returns the class to put back on release, or None when nothing was changed."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        k.GetCurrentProcess.restype = ctypes.c_void_p
+        k.GetPriorityClass.argtypes = [ctypes.c_void_p]
+        k.GetPriorityClass.restype = ctypes.c_uint
+        k.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+        h = k.GetCurrentProcess()
+        cur = k.GetPriorityClass(h)
+        if cur in (0x40, 0x4000) and k.SetPriorityClass(h, 0x20):     # IDLE or BELOW_NORMAL -> NORMAL
+            return cur
+    except Exception:
+        pass
+    return None
+
+
+def _drop_priority(prev):
+    """Put back the priority class _lift_priority replaced; nothing to do when it returned None."""
+    if prev is None:
+        return
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        k.GetCurrentProcess.restype = ctypes.c_void_p
+        k.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+        k.SetPriorityClass(k.GetCurrentProcess(), prev)
+    except Exception:
+        pass
+
+
 @contextlib.contextmanager
 def _write_lock(timeout=LOCK_WAIT_S):
     """An exclusive OS lock on WRITE_LOCK, released when the block ends or the process dies."""
     fd = os.open(WRITE_LOCK, os.O_RDWR | os.O_CREAT, 0o644)
     t_end = time.time() + timeout
     locked = False
+    prio = None
     try:
         while True:
             try:
@@ -136,8 +176,10 @@ def _write_lock(timeout=LOCK_WAIT_S):
                 if time.time() >= t_end:
                     raise TimeoutError("the transport write lock was busy for %.0f s" % timeout)
                 time.sleep(0.05)
+        prio = _lift_priority()
         yield
     finally:
+        _drop_priority(prio)
         if locked:
             try:
                 if os.name == "nt":
@@ -222,7 +264,7 @@ HARD_DENY = re.compile(
     r"broker|portfolio|equity curve|max dd|dd(?! \d{4}\.\d{4,5}))\b"
     # a return multiple ("81.3x", "23.9x") - but never a time stamp ("05:0x", "02:4x-04:2x"), hence the lookbehind,
     # and never a polynomial term ("root of 3x^2-3x-1", "2x+1", "3x_1"): x followed by ^ _ or an operator glued to a
-    # term is algebra (21 Oct: the T366 card was refused on the "3x" of its quadratic)
+    # term is algebra (21 Oct, the T366 card was refused on the "3x" of its quadratic)
     # ("4.69x/maxDD", "13.00x/16.93pct", "3x-quad", "8.3x-OVERSHOOT" and the range "6.05x-9.21x" stay multiples: the
     # term after the operator must be a number that is no multiple, or a one-letter variable)
     r"|(?<![:\-\d.])\b\d{1,4}(\.\d+)?x\b(?![\^_]|[+\-*=](?:\d(?!\d*(?:\.\d+)?x\b)|[a-z](?![a-z])))", re.I)
@@ -272,18 +314,28 @@ PROGRAM_PREFIX = (
     "leskela_", "ross_", "mmpp_", "readonce_", "read_once_", "gossip_", "bradley_", "pollett_", "van_handel_",
     "arnold_diffusion_", "relu_", "uniform_relu_", "perceptron_", "ising_", "bernoulli_", "rademacher_",
     "randomstrasse_", "numaros_", "dcb_", "kpq_", "rrt_", "neri_", "sinclairs_", "l1prime_", "cover_time_")
-# the probability campaign's ledger ids (d0016_, f0056_); three-digit tags (e500_, h150_, a020_) are simulation lanes
-PROGRAM_LEDGER_ID = re.compile(r"^[defp]\d{4}_")
+# the probability campaign's ledger ids (d0016_, f0056_); three-digit tags (e500_, h150_, a020_) are simulation lanes.
+# c#### and i#### added 13 Nov: the campaign files those rows too (c0039, i0003 Manhattan
+# walks, i0070/i0071 Agresti-Veraar), and their verified results read SKIP "no result marker" without ever reaching the QUEUE.
+PROGRAM_LEDGER_ID = re.compile(r"^[cdefip]\d{4}_")
 PROGRAM_STATUS = ("verified", "owner-stated")
 PROGRAM_VERIFIED_HEAD = re.compile(r"^\s*\[?\s*VERIFIED\b", re.I)
 # deny words our programs use in their own sense, each seen in the census (census.py, 25 Sep 00:0x): attack and
 # referee lanes (5 memories), the FPP block-chaos engine (3), the annealed defect identity (1), a 24-state simulation
 # in the MMPP refutation (1), frac(1.5 x) (1). "box-04", "agent" and "harvested" were tried and dropped: each moved
 # only a process note (a campaign's supervision page, a compute measurement, a lecture's render log).
-# "plateau" is the loss plateau of the deep-learning rows (T232 saddle-to-saddle: "plateau Theta(1/alpha)"); added 21 Oct.
-# Over the corpus it moves nothing today, a verified T232 note now reaches the QUEUE, and the trading
+# "plateau" is the loss plateau of the deep-learning rows (T232 saddle-to-saddle: "plateau Theta(1/alpha)"); added 21 Oct
+#: over the corpus it moves nothing today, a verified T232 note now reaches the QUEUE, and the trading
 # plateau notes (no program prefix) stay SKIP.
-AMBIGUOUS_DENY = re.compile(r"^(lanes?|engines?|anneal\w*|sims?|simulations?|plateaus?|\d{1,4}(\.\d+)?x)$", re.I)
+# "beta 0.40" / "beta 0.589" are exponents in the frontier rows T012 (interchange process) and T016 (DLA); added 13 Nov
+#: over the whole corpus it moves exactly those two rows to force-ingestable,
+# and the trading notes with a fixed beta dial carry no row prefix, so they stay refused.
+# "call", "put(s)", "ETF", "borrowing" added 13 Nov: in research rows they are "the owner's call",
+# "simulations put the mean below b_n", the equiangular tight frame (I0103 Paley ETF), and borrowing in a queue (P0434
+# Gittins). Over the corpus the four move exactly six research rows (c0134, i0103, p0143, p0434, t248, a FEI lit note);
+# "memory" and "brain" were tried and dropped: each also moved campaign process notes.
+AMBIGUOUS_DENY = re.compile(r"^(lanes?|engines?|anneal\w*|sims?|simulations?|plateaus?|\d{1,4}(\.\d+)?x|beta 0\.\d+"
+                            r"|call|puts?|etf|borrowing)$", re.I)
 
 
 # the frontier campaign's rows (t250_, t084_; added 2026-10-18): 17 of 18 verified row memories read
@@ -307,6 +359,10 @@ def frontier_row_known(num):
     """True when rows/T<num> exists, or, without the folder, when the row list names T<num>."""
     global _ROW_IDS
     if os.path.isdir(os.path.join(FRONTIER_ROWS, "T" + num)):
+        return True
+    # a row worked in its own folder under 06_math_research (t104_alon_..., T383_linear_regions_...) is a row too: on
+    # 13 Nov the verified T104 proofs read SKIP because frontier/rows has no T104 and the row list is absent here
+    if glob.glob(os.path.join(os.path.dirname(os.path.dirname(FRONTIER_ROWS)), "[tT]%s_*" % num)):
         return True
     if _ROW_IDS is None:
         try:
@@ -633,6 +689,9 @@ def _rows(path):
     return out
 
 
+_SRCID_CACHE = {}
+
+
 def done_slugs(store=STORE):
     """Slugs that already live in the store (provenance) or were dismissed - never touched again."""
     done = set()
@@ -640,6 +699,15 @@ def done_slugs(store=STORE):
         db = sqlite3.connect("file:%s?mode=ro" % store.replace("\\", "/"), uri=True)
         for (ref,) in db.execute("select source_ref from claim_provenance where source_ref like 'memory:%'"):
             done.add(ref[len("memory:"):])
+        # _srcid47_ (8 Nov 2026, ledger row 47): a card imported by import_card_delta.py brings its claim node but
+        # no claim_provenance row; its node metadata still names the memory, so count that too
+        # read once per process per store (3-18 s on the 92k-node store; done_slugs runs once per ingest); a card
+        # imported while the process runs is seen by the next run, and this process's own ingests have provenance rows
+        if store not in _SRCID_CACHE:
+            _SRCID_CACHE[store] = {ref[len("memory:"):] for (ref,) in db.execute(
+                "select json_extract(metadata_json, '$.source_id') from nodes where kind='claim' "
+                "and instr(metadata_json, '\"memory:') > 0 and json_extract(metadata_json, '$.source_id') like 'memory:%'")}
+        done |= _SRCID_CACHE[store]
         db.close()
     except Exception:
         pass
@@ -653,7 +721,7 @@ def done_slugs(store=STORE):
 def provisional_rows_uncarried(done=None):
     """Provisional frontier-row memories (t###_ with rows/T### on disk) that are neither in the store nor dismissed and
     still stand. The program guard admits verified rows only, so these never reach the queue; '0 queued' says nothing
-    about them (21 Oct: 18 such memories found, four force-ingested that morning had sat there)."""
+    about them (21 Oct, 18 such memories found, four force-ingested that morning had sat there)."""
     done = done_slugs() if done is None else done
     out = []
     try:
@@ -671,6 +739,23 @@ def provisional_rows_uncarried(done=None):
         if _front(text)[1] == "provisional" and not overtaken(text)[0]:
             out.append(slug)
     return sorted(out)
+
+
+def _self_closing(q, store=STORE):
+    """[(slug, why)] for plain queue rows (not REVISED MEMORY / STALE IN STORE) whose memory is already in the store
+    or is overtaken - rows no ingest can ever clear."""
+    done = done_slugs(store)
+    out = []
+    for slug, row in sorted(q.items()):
+        if str(row.get("reason", "")).startswith(("REVISED MEMORY", "STALE IN STORE")):
+            continue
+        if slug in done:
+            out.append((slug, "already in the store"))
+            continue
+        ov, why = overtaken(_read(slug) or "")
+        if ov:
+            out.append((slug, "memory overtaken (%s); its successor is the one to carry" % why))
+    return out
 
 
 def queued():
@@ -764,7 +849,8 @@ def revisions(since=None, store=STORE):
 def _sqlite_copy(src, dst):
     """A copy of a SQLite store's committed state, through the backup API from one read transaction, written as a
     single rollback-journal file. The store runs in WAL mode, where committed pages sit in brain.sqlite3-wal until a
-    checkpoint, and a copy of the main file alone leaves them out: found in the reseal tool's dry run and here the same day."""
+    checkpoint, and a copy of the main file alone leaves them out: the class of account04/B13 r4
+    (B13-R58-WAL-SIDECAR-OMITTED-BY-DRYRUN-COPY-20260929-01), found in the reseal tool's dry run and here the same day."""
     tmp = dst + ".tmp"
     for p in (tmp, tmp + "-wal", tmp + "-shm", tmp + "-journal"):
         if os.path.exists(p):
@@ -803,8 +889,8 @@ def ingest(slug, store=STORE, force=False, dry=False, rebuild=True):
     if tier == "SKIP" and not force:
         return False, "refused: %s" % reason
     # a provisional frontier row (provrows says: ingest --force) whose only deny words are the ambiguous ones ("plateau"
-    # as a loss plateau, T232 depth 3) passes when forced; a hard word ("account", "premium") still refuses. 22 Oct.
-    # Before this, AMBIGUOUS_DENY reached verified rows only, so provrows could never clear one.
+    # as a loss plateau, T232 depth 3) passes when forced; a hard word ("account", "premium") still refuses. 22 Oct,
+    # before this, AMBIGUOUS_DENY reached verified rows only, so provrows could never clear one.
     if tier == "SKIP" and force and reason.startswith("trading vocabulary") and not _forced_row_ambiguous_only(slug, desc):
         return False, "refused even when forced: %s (the trading boundary is not overridable here)" % reason
     if slug in done_slugs(store):
@@ -1108,6 +1194,14 @@ def run(dry=False, full=False):
                 if str(row.get("reason", "")).startswith("STALE IN STORE") and slug not in stale_slugs:
                     with gate():
                         _append(QUEUE, {"ts": now, "slug": slug, "action": "dismissed", "why": "superseded in the store"})
+            # A PLAIN QUEUE ROW CLOSES ITSELF when its memory already lives in the store or its memory is overtaken
+            # (7 Nov): queued() pops a slug only on a decision row, and ingest() refuses both cases
+            # without writing one, so six results filed by another path and one overtaken memory sat queued for six
+            # days and the 48 h alarm could never clear. Revision and stale-in-store rows are for in-store slugs on
+            # purpose and are left alone.
+            for slug, why in _self_closing(q):
+                with gate():
+                    _append(QUEUE, {"ts": now, "slug": slug, "action": "dismissed", "why": why})
         # A STALE INDEX IS REBUILT WHATEVER WROTE THE STORE (2026-09-22, round 5). Until tonight the index was rebuilt
         # only after the transport's OWN ingests, so claims another session wrote straight into the store stayed out of
         # it: built at 14:51 his clock, it was blind to the twelve conjecture nodes filed 19:11-22:39 while agents worked
@@ -1124,7 +1218,7 @@ def run(dry=False, full=False):
         if (n_ing or n_rev or _stale) and not dry:
             with gate():
                 rebuild_prefilter()
-        # THE CLAIM VECTORS FOLLOW THE STORE TOO (29 Sep). The meaning channel's vectors
+        # THE CLAIM VECTORS FOLLOW THE STORE TOO (29 Sep, scheduled audit account01/B09 r31). The meaning channel's vectors
         # were only ever extended by hand, so a claim this run ingested had no vector: the channel could not name it, and the
         # hook's agreement check chose among the older claims. Every run now embeds the claims the file lacks (in-process,
         # like the prefilter: a subprocess would open a console), whoever wrote them; nothing is written when none is missing.
@@ -1220,6 +1314,9 @@ def status():
                 pf_note += ", " + vec_line
     except FileNotFoundError:
         bad.append("claim vectors: none beside the store")
+    except ModuleNotFoundError as exc:
+        # 1 Dec: run under `python -s` numpy (a user-site package) is absent, which read as a fault
+        pf_note += ", claim vectors not checked (%s missing in this interpreter; run without -s)" % exc.name
     except Exception as exc:
         bad.append("claim vectors: status failed (%s)" % type(exc).__name__)
     try:

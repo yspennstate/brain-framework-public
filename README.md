@@ -47,6 +47,10 @@ machine-specific constants parameterized and worked examples kept synthetic.
 - `mesh/` — the cross-runtime agent mesh: identities, leases, claims on shared resources,
   message passing, structured handoffs, and the protocol that makes "never bypass a live
   claim" enforceable.
+- `hive/` — a shared thought stream for agents on one machine: each agent's steps go in by
+  themselves through two hooks, every agent sees the others' newest lines and the pinned
+  context that touches its work, and lines that carry credentials or answer material are
+  refused before they are written.
 - `fleet/` — running many agents as one organism: launch/relaunch with session identity,
   health and nudging, a fleet console, mail discipline, crash autorecovery, a continuity
   supervisor, and the hidden-launch pattern that never flashes a console window.

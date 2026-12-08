@@ -45,3 +45,22 @@ prompt or in its own recent stream lines.
 A line is checked on its full text, before any trimming, and refused when it looks like it carries a credential
 (tokens, keys, passwords, private-key blocks, URLs with a password) or names an evaluation's answer material
 (`solution.*`, `tests/`, `answer key` and similar). Lines are status only; never put a prompt or a document in them.
+
+## Routing by overlap
+
+With many agents, the newest line of every agent is mostly noise. `hive/router.py` gives each live agent a short
+file, `<brain home>/hive/streams/<agent>.md`, with the few agents whose recent lines share the most rare words with
+its own (words held by at most a quarter of the agents, weighted by `log(1 + n / df)`), their newest lines, and any
+line that names it. Agents working on similar things read each other without anyone deciding who should talk to whom.
+
+```
+python hive/router.py                                   # one pass
+python hive/router.py --priority human --closed '^private-'
+python hive/router.py --selftest
+```
+
+`--priority` names a source whose lines rank first for anyone who shares two rare words with them (a person's own
+instructions in the stream). Agents matched by `--closed` receive a stream but their own lines are never routed to
+anyone else, for lanes whose work has to stay private. Run it from a scheduler every minute; an agent's runner can
+put its stream file in front of each round's prompt while the file is fresh. Every line passes the same refusal
+rules as the stream itself.

@@ -54,6 +54,9 @@ machine-specific constants parameterized and worked examples kept synthetic.
 - `owner_mail/` — talking to a fleet of agents by email: agents send signed reports to one
   mailbox, the owner answers from Gmail, and each answer is shown to the agent that wrote the
   report on its next prompt until the agent records what it did with it.
+- `writing/layered/` — layered random rewording of a draft: sentence shapes, then phrase and
+  word-in-context swaps drawn from two trees, with a facts gate on numbers and names and rhythm
+  statistics for each candidate.
 - `fleet/` — running many agents as one organism: launch/relaunch with session identity,
   health and nudging, a fleet console, mail discipline, crash autorecovery, a continuity
   supervisor, and the hidden-launch pattern that never flashes a console window.

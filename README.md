@@ -51,6 +51,9 @@ machine-specific constants parameterized and worked examples kept synthetic.
   themselves through two hooks, every agent sees the others' newest lines and the pinned
   context that touches its work, and lines that carry credentials or answer material are
   refused before they are written.
+- `owner_mail/` — talking to a fleet of agents by email: agents send signed reports to one
+  mailbox, the owner answers from Gmail, and each answer is shown to the agent that wrote the
+  report on its next prompt until the agent records what it did with it.
 - `fleet/` — running many agents as one organism: launch/relaunch with session identity,
   health and nudging, a fleet console, mail discipline, crash autorecovery, a continuity
   supervisor, and the hidden-launch pattern that never flashes a console window.

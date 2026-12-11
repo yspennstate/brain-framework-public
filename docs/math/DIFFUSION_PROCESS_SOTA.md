@@ -601,6 +601,11 @@ The isolated branch implements:
 | frozen negative controls | `dreaming/eval_diffusion_controls.py` | target/type/time controls |
 | same-noise selector evaluator | `dreaming/eval_diffusion_sampling.py` | shared exponential clocks |
 
+Only the first rows ship in this repository: the semantic corrector in `dreaming/brain.py`
+(`BRAIN_SEM_CENTROID`) and the two-scale salience head in `dreaming/salience.py`
+(`BRAIN_RECENCY_V1`). The replay schedule, its dream integration, and the tests and evaluators
+listed above stayed on the isolated branch and are not included here.
+
 The live main tree is not silently overwritten. Promotion requires review,
 re-running the frozen gates, committing the isolated branch, and integrating under a
 fresh mesh claim.

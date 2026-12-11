@@ -81,18 +81,24 @@ def _norm_script(path: str) -> str:
     return norm
 
 
+def _project_memory_script(name: str) -> str:
+    """Where the project-memory hooks live: a machine that runs them from ~/.brain-framework/runtime keeps them
+    there; bootstrap/install.py and hooks.codex.template.json put them in ~/.claude/dreaming. Expecting only the
+    first made the Windows selftest and every check of a public install's Codex hooks fail on two missing files."""
+    runtime = Path.home() / ".brain-framework" / "runtime" / name
+    if runtime.is_file():
+        return str(runtime)
+    return str(Path.home() / ".claude" / "dreaming" / name)
+
+
 EXPECTED_SCRIPTS = {
     REFLEX_NAME: _norm_script(str(Path.home() / ".claude" / "dreaming" / REFLEX_NAME)),
     STOP_GUARD_NAME: _norm_script(str(Path.home() / ".claude" / "dreaming" / STOP_GUARD_NAME)),
     GRAPH_NAME: _norm_script(str(Path.home() / ".claude" / "dreaming" / "error_graph" / "hook.py")),
     GATE_NAME: _norm_script(str(Path.home() / ".claude" / "dreaming" / GATE_NAME)),
     HELP_GUARD_NAME: _norm_script(str(Path.home() / ".claude" / "dreaming" / HELP_GUARD_NAME)),
-    PROJECT_MEMORY_NAME: _norm_script(
-        str(Path.home() / ".brain-framework" / "runtime" / PROJECT_MEMORY_NAME)
-    ),
-    PROJECT_MEMORY_HOT_NAME: _norm_script(
-        str(Path.home() / ".brain-framework" / "runtime" / PROJECT_MEMORY_HOT_NAME)
-    ),
+    PROJECT_MEMORY_NAME: _norm_script(_project_memory_script(PROJECT_MEMORY_NAME)),
+    PROJECT_MEMORY_HOT_NAME: _norm_script(_project_memory_script(PROJECT_MEMORY_HOT_NAME)),
 }
 SUPPORT_SCRIPTS = tuple(_norm_script(str(Path.home() / ".claude" / "dreaming" / name)) for name in (
     "codex_hook_telemetry.py", "owner_report_contract.py",
@@ -465,9 +471,9 @@ def _sample_config() -> dict[str, Any]:
     reflex = python + " -B " + home + r"\.claude\dreaming\codex_reflex_hook.py"
     stop = python + " -B " + home + r"\.claude\dreaming\codex_stop_guard.py"
     help_guard = python + " -B " + home + r"\.claude\dreaming\codex_help_guard_hook.py"
-    project_memory = python + " -B " + home + r"\.brain-framework\runtime\project_memory_hook.py"
+    project_memory = python + " -B " + _project_memory_script(PROJECT_MEMORY_NAME)
     project_memory_hot = (
-        python + " -S -B " + home + r"\.brain-framework\runtime\project_memory_hot_hook.py"
+        python + " -S -B " + _project_memory_script(PROJECT_MEMORY_HOT_NAME)
     )
 
     dreaming = os.path.expanduser(r"~/.claude/dreaming")

@@ -8,6 +8,12 @@
             "commandWindows": "{{PYTHON}} -B {{DREAMING}}\\error_graph\\hook.py --hook-runtime codex",
             "timeout": 600,
             "type": "command"
+          },
+          {
+            "type": "command",
+            "command": "\"{{PYTHON}}\" -B \"{{DREAMING}}/recognize_on_read.py\"",
+            "commandWindows": "{{PYTHON}} -B {{DREAMING}}\\recognize_on_read.py",
+            "timeout": 30
           }
         ],
         "matcher": "*"

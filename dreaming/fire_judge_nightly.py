@@ -21,8 +21,26 @@ PROJ = os.environ.get("BRAIN_PROJECT_DIR") or os.path.join(
     os.path.expanduser("~"), ".claude", "projects", os.environ.get("BRAIN_PROJECT_SLUG") or os.environ.get("BRAIN_SLUG")
     or os.path.expanduser("~").replace(":", "-").replace(chr(92), "-").replace("/", "-"))
 OUTLOG = os.path.join(HERE, "judged_nightly.jsonl")
-TARGET = ("sim_flatters", "risk_vs_measured_record", "ib_marks",
-          "vxn_long_tenor_state", "stale_mark_banks")
+
+
+def _targets():
+    """The judgment reflexes the J1 stratum samples (act/write fires only). They belong to one brain, so they
+    are read from BRAIN_JUDGE_TARGETS (comma-separated reflex ids) or from judge_targets.txt beside this file
+    (one id per line, # comments). With neither, J1 is empty and the night's cases come from J2 (the day's top
+    firers) and J3 (what the gates silenced)."""
+    raw = os.environ.get("BRAIN_JUDGE_TARGETS", "")
+    ids = [x.strip() for x in raw.split(",") if x.strip()]
+    if not ids:
+        try:
+            with io.open(os.path.join(HERE, "judge_targets.txt"), encoding="utf-8") as f:
+                ids = [ln.split("#", 1)[0].strip() for ln in f]
+            ids = [x for x in ids if x]
+        except OSError:
+            ids = []
+    return tuple(ids)
+
+
+TARGET = _targets()
 N_CASES = 4
 
 
@@ -406,6 +424,31 @@ def suppressed_section(n=SUPPRESSED_N):
     return "\n".join(out) + "\n"
 
 
+def recent_fire_count(days=1):
+    """Fires in the last `days` that any stratum could sample (a session id, a known proxy), or -1 when the
+    log cannot be read. The regression gate uses it to tell a quiet day from a broken agenda builder."""
+    try:
+        cutoff = time.time() - days * 86400
+        n = 0
+        with io.open(os.path.join(HERE, "instinct_fires.tsv"), encoding="utf-8", errors="replace") as f:
+            for ln in f:
+                p = ln.rstrip("\n").split("\t")
+                if len(p) < 6 or p[2] not in ("prompt", "act", "write", "read"):
+                    continue
+                try:
+                    if float(p[0]) < cutoff:
+                        continue
+                except Exception:
+                    continue
+                if re.match(r"^[0-9a-f]{8}-", p[5]):
+                    n += 1
+        return n
+    except FileNotFoundError:
+        return 0
+    except Exception:
+        return -1
+
+
 def agenda_section():
     """Markdown section with N_CASES to judge inline, or ''. Never raises."""
     try:
@@ -427,7 +470,8 @@ def agenda_section():
                     continue
                 fires.append((ts, p[3], p[5], p[2], p[6] if len(p) > 6 else ""))
         if not fires:
-            return ""
+            # no J1 fires is not an empty night: J2 and J3 are sampled on their own
+            return firehose_section() + suppressed_section()
         # deterministic-by-day seed: same night -> same sample (a retried dream re-judges
         # the same cases instead of double-consuming the day's budget)
         rng = random.Random(int(time.time() // 86400))
@@ -457,7 +501,7 @@ def agenda_section():
                           "at_fire": [x for _, k, x in at],
                           "after": ["[%s] %s" % (k, x) for _, k, x in after]})
         if not cases:
-            return ""
+            return firehose_section() + suppressed_section()
         out = ["## J. Judge these reflex fires (nightly model pass - 4 cases, ~5 min)",
                "",
                "For each case: the agent was about to run at_fire when the instinct (gut) was",

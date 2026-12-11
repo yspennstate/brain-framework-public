@@ -769,7 +769,8 @@ def check_judge_agenda():
     builder's loop never ended - the dream would have hung on it all night with nothing red anywhere.
     Built in a subprocess with a hard timeout so a hang here is a FAIL, never a hang of this gate."""
     code = ("import sys, os; sys.path.insert(0, %r); import fire_judge_nightly as fj; s = fj.agenda_section(); "
-            "print(len(s)); print(s.count('\"path\": \"')); print('\"reason\": \"' in s); print('suppressed' in s.lower())" % HERE)
+            "print(len(s)); print(s.count('\"path\": \"')); print('\"reason\": \"' in s); print('suppressed' in s.lower()); "
+            "print(getattr(fj, 'recent_fire_count', lambda: -1)())" % HERE)
     t0 = time.time()
     try:
         proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
@@ -785,10 +786,21 @@ def check_judge_agenda():
     lines = (proc.stdout or "").strip().split("\n")
     try:
         length, n_path, has_reason, has_supp = int(lines[0]), int(lines[1]), lines[2] == "True", lines[3] == "True"
+        n_fires = int(lines[4]) if len(lines) > 4 else -1
     except Exception:
         record("judge", "judge agenda builds within budget", "FAIL", "unreadable output: %r" % (proc.stdout or "")[:120])
         return
-    record("judge", "judge agenda builds within budget", "PASS" if length > 1000 else "FAIL", "%.1f s, %d chars" % (dt, length))
+    if length > 1000:
+        record("judge", "judge agenda builds within budget", "PASS", "%.1f s, %d chars" % (dt, length))
+    elif n_fires == 0:
+        # A brain with no fire in the last day has nothing to judge; the builder returned in time, which is
+        # what this check exists for. A small or new brain had read FAIL here every night (11 Dec).
+        record("judge", "judge agenda builds within budget", "PASS",
+               "%.1f s, nothing to judge: no fire in the last 24 h" % dt)
+    else:
+        record("judge", "judge agenda builds within budget", "FAIL",
+               "%.1f s, %d chars from %s fires in the last 24 h (no case built: are the session transcripts "
+               "where fire_judge_nightly.PROJ looks?)" % (dt, length, n_fires if n_fires >= 0 else "an unknown number of"))
     record("judge", "judge cases carry path and reason", "PASS" if (n_path > 0 and has_reason and has_supp) else "INCOMPLETE",
            "path on %d cases, reason %s, suppressed section %s (INCOMPLETE when the day logged no suppressed fire)" % (n_path, has_reason, has_supp))
 
@@ -812,11 +824,20 @@ def check_keyword_artifact():
         "PASS",
         "%s / %s" % (selected["generation_id"][:12], selected["manifest_sha256"][:12]),
     )
+    # A small brain cannot be held to MIN_TOPICS: below 2 x MIN_TOPICS memories the floor is half a topic per
+    # memory (memory_count is the build receipt's own). On 11 Dec a 635-memory brain read FAIL at 1,078 topics
+    # (1.7 a memory) every night while ours had 13,695. A large corpus is still held to MIN_TOPICS.
+    try:
+        n_mem = int(selected["manifest"].get("source", {}).get("memory_count") or 0)
+    except Exception:
+        n_mem = 0
+    floor = min(MIN_TOPICS, max(1, n_mem // 2)) if n_mem > 0 else MIN_TOPICS
     record(
         "artifact",
         "topic count",
-        "PASS" if len(members) >= MIN_TOPICS else "FAIL",
-        "%d topics (floor %d)" % (len(members), MIN_TOPICS),
+        "PASS" if len(members) >= floor else "FAIL",
+        "%d topics (floor %d%s)" % (len(members), floor,
+                                   "" if floor == MIN_TOPICS else ", half the %d memories it was built from" % n_mem),
     )
 
     try:

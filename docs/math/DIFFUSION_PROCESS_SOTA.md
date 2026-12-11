@@ -607,7 +607,10 @@ Every row except the dream integration ships in this repository: the semantic co
 three evaluators, with `dreaming/analyze_diffusion_replay.py` for the uncertainty tables. The
 nightly dream does not call the replay schedule, so `BRAIN_DIFFUSION_REPLAY_V1` has no effect
 here (the dream carries a simpler mid-age band of its own, off unless `BRAIN_REPLAY_BAND=1`); run the evaluators by hand (`--help` lists their inputs; they read the memory folder the
-brain reads unless `--memory-dir` names another). The 23 tests run with
+brain reads unless `--memory-dir` names another). `analyze_diffusion_replay.py` takes the nine
+cells of the sensitivity grid above as `eval_diffusion_replay.py --json-out` files named
+`frozen_replay_matrix_age<A>_h<H>.json` (A in 8, 15, 30; H in 12, 24, 48) in one `--matrix-dir`,
+with an `eval_diffusion_controls.py --json-out` file as `--controls`. The 23 tests run with
 `python -m unittest test_diffusion_replay test_diffusion_integration` from `dreaming/`.
 
 The live main tree is not silently overwritten. Promotion requires review,

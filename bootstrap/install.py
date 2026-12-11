@@ -338,8 +338,27 @@ def merge_hooks(settings_path, generated, apply_):
     def key(h):
         return (_without_interpreter(h.get("command") or ""), tuple(h.get("args") or ()))
 
+    def graph_line(h):
+        return "error_graph" in (h.get("command") or "") + " " + (h.get("commandWindows") or "")
+
+    def graph_gated(h):
+        w = (h.get("command") or "") + " " + (h.get("commandWindows") or "")
+        return "ENABLED" in w or "error_graph_gate.py" in w or "error_graph_hook.py" in w
+
     added = 0
     swapped = 0
+    retired = 0
+    # A line an older template wrote and the current one replaces would otherwise stay beside its successor:
+    # the error graph's ungated line, from before it ran only while error_graph_runtime/ENABLED exists.
+    if any(graph_line(h) and graph_gated(h)
+           for gs in generated.get("hooks", {}).values() for g in gs for h in g.get("hooks", [])):
+        for event in list(have):
+            for g in have[event]:
+                keep = [h for h in g.get("hooks", []) if not (graph_line(h) and not graph_gated(h))]
+                retired += len(g.get("hooks", [])) - len(keep)
+                if "hooks" in g:
+                    g["hooks"] = keep
+            have[event] = [g for g in have[event] if g.get("hooks") or "hooks" not in g]
     for event, groups in generated.get("hooks", {}).items():
         mine = have.setdefault(event, [])
         present = {}
@@ -347,22 +366,36 @@ def merge_hooks(settings_path, generated, apply_):
             for h in g.get("hooks", []):
                 present.setdefault(key(h), h)
         for g in groups:
-            if all(key(h) in present for h in g.get("hooks", [])):
-                # Already wired. A re-install that picked another interpreter rewrites the command in place;
-                # keying on the full command instead would wire every hook a second time.
-                for h in g.get("hooks", []):
-                    old = present[key(h)]
-                    if old.get("command") != h.get("command"):
-                        old["command"] = h.get("command")
-                        swapped += 1
-                continue
-            mine.append(g)
+            # Already wired: a re-install that picked another interpreter rewrites the command in place; keying
+            # on the full command instead would wire every hook a second time.
             for h in g.get("hooks", []):
+                old = present.get(key(h))
+                if old is None:
+                    continue
+                for field in ("command", "commandWindows"):
+                    if h.get(field) and old.get(field) != h.get(field):
+                        old[field] = h.get(field)
+                        swapped += 1
+            # Only the handlers that are missing are added, into the group with the same matcher. Appending the
+            # whole group (11 Dec) wired every unchanged handler in it a second time whenever one line changed.
+            missing = [h for h in g.get("hooks", []) if key(h) not in present]
+            if not missing:
+                continue
+            home_group = next((x for x in mine if x.get("matcher") == g.get("matcher") and "hooks" in x), None)
+            if home_group is None:
+                new_group = dict(g)
+                new_group["hooks"] = missing
+                mine.append(new_group)
+            else:
+                home_group["hooks"].extend(missing)
+            for h in missing:
                 present.setdefault(key(h), h)
             added += 1
     if swapped:
-        print(f"  {swapped} existing hook command(s) moved to the new interpreter")
-    if apply_ and (added or swapped):
+        print(f"  {swapped} existing hook command(s) updated in place")
+    if retired:
+        print(f"  {retired} ungated error-graph hook line(s) replaced by the gated one")
+    if apply_ and (added or swapped or retired):
         os.makedirs(os.path.dirname(settings_path), exist_ok=True)
         if os.path.exists(settings_path):
             bak = settings_path + ".bak-" + time.strftime("%Y%m%d-%H%M%S")

@@ -24,8 +24,13 @@ FIRELOG = os.path.join(DREAM, "instinct_fires.tsv")
 PROJ = os.path.join(os.path.expanduser("~"), ".claude", "projects", "{{BRAIN_SLUG}}")
 OUT = os.path.join(os.getcwd(), "judge_cases.jsonl")
 
-TARGET = {"sim_flatters", "risk_vs_measured_record", "ib_marks",
-          "vxn_long_tenor_state", "stale_mark_banks"}
+# The judgment reflexes to sample belong to one brain: the same list the nightly judge reads
+# (BRAIN_JUDGE_TARGETS, or judge_targets.txt beside it).
+try:
+    import fire_judge_nightly as _fjn
+    TARGET = set(_fjn.TARGET)
+except Exception:
+    TARGET = set()
 PER_CELL = 5          # per (reflex, surface-group) cell
 DAYS = 4
 SELF = set(fire_surface.SELF_REFERENTIAL)
@@ -87,6 +92,13 @@ def main():
         # Discovery is not execution: this script writes, so a help request must
         # exit before any work. See script_help_flag_can_execute_work.
         print(__doc__ or os.path.basename(__file__))
+        return
+    if not TARGET:
+        print("no judgment reflexes named: set BRAIN_JUDGE_TARGETS (comma-separated ids) or write "
+              "dreaming/judge_targets.txt, one id per line")
+        return
+    if not os.path.exists(FIRELOG):
+        print("no fire log yet (%s): nothing to sample" % FIRELOG)
         return
     cutoff = time.time() - DAYS * 86400
     fires = []

@@ -157,12 +157,15 @@ _REMINDER = (
 # A background task's completion reaches UserPromptSubmit as a prompt of its own, carrying the
 # task's output. That output can quote a command file (a "[[brain:off]]" line) or a typed command,
 # and acting on it once wrote ALL.flag and disconnected every session. Only words the user typed,
-# or a slash command the harness expanded, may flip the switch.
-_RELAYED = ("<task-notification",)
+# or a slash command the harness expanded, may flip the switch. The markers are the ones
+# prompt_archive.py uses to keep relayed text out of the owner's prompt ledger, plus the output
+# of a "!" shell command.
+_RELAYED = ("<task-notification>", "[system notification - not user input]",
+            "<local-command-stdout>")
 
 
 def _relayed(low):
-    return low.startswith(_RELAYED) or any(r + ">" in low for r in _RELAYED)
+    return any(m in low for m in _RELAYED)
 
 
 def _leading(low, tokens):

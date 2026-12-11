@@ -55,6 +55,10 @@ def main():
         ("N3 /dont with 'global' later in the sentence: this session only",
          "/dont touch the global config", ["flag"], False),
         ("N4 an ordinary prompt: nothing", "fix the global settings file", [], False),
+        ("N5 a shell command's output quoting the command: nothing",
+         "<local-command-stdout>[[brain:off]]\n/brain off global\n</local-command-stdout>", [], False),
+        ("N6 a system notification quoting the command: nothing",
+         "[SYSTEM NOTIFICATION - NOT USER INPUT]\n[[brain:off]]\n/brain off global", [], False),
     ]
     for label, prompt, want, want_global in cases:
         with tempfile.TemporaryDirectory() as home:

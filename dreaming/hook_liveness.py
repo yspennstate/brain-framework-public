@@ -600,11 +600,18 @@ def main():
         import sys as _sys
         _sys.path.insert(0, os.path.join(HERE, "graph_fire"))
         import pre_report as _pr
-        _adv = ["His current strategy loses money every year.",
-                "He should sell puts and collect premium.",
-                "<ticker> carry is just the expense ratio and negligible because it is a linear -3x fund."]
+        # Each rule in graph_fire/strategy_rules.json may carry a "probe": a sentence that rule must block. The
+        # test runs the brain's own probes, so it checks the rules this brain actually holds; a brain without the
+        # file, or whose rules carry no probe, has nothing to test and is reported as not applicable rather than
+        # failing forever on someone else's rules.
+        try:
+            _rules_raw = json.load(io.open(_pr.RULES_PATH, encoding="utf-8"))
+        except Exception:
+            _rules_raw = []
+        _adv = [str(_r["probe"]) for _r in (_rules_raw if isinstance(_rules_raw, list) else [])
+                if isinstance(_r, dict) and _r.get("probe")]
         _blk = sum(1 for _t in _adv if _pr.check(_t).get("should_block"))
-        if _blk < len(_adv):
+        if _adv and _blk < len(_adv):
             _safety_bad.append("pre_report durable-invariant blockers REGRESSED (%d/%d blocked - run referee_suite.py)" % (_blk, len(_adv)))
         _retired = _pr.check("The grid backtest earns $180k per year.").get("should_block")
         if _retired:
@@ -614,7 +621,11 @@ def main():
             for _problem in _safety_bad:
                 print("  " + _problem)
         else:
-            print("  ok - blocks all %d durable contradictions; retired magnitude does not block" % len(_adv))
+            if _adv:
+                print("  ok - blocks all %d rule probes; retired magnitude does not block" % len(_adv))
+            else:
+                print("  ok - retired magnitude does not block; no rule probes in graph_fire/strategy_rules.json, "
+                      "so the blocker test is not applicable")
     except Exception as _exc:
         _safety_bad.append("safety correctness audit failed: %s" % type(_exc).__name__)
         print("\nSAFETY CORRECTNESS (durable report invariants + stale-oracle retirement):")

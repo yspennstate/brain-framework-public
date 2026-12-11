@@ -98,6 +98,50 @@ def _in_window(ln, lo_s, hi_s):
 
 
 _SCAN_CACHE = {}
+CODEX_DIR = os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex")
+
+
+def _codex_scan(sid, window=None):
+    """(tools, prompts) from the Codex rollout of session `sid`, in the shape _session_scan returns, or two
+    empty lists. Codex writes one rollout per session, sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl, with
+    tool calls and messages as response_item rows. Before this (11 Dec) the judge read Claude transcripts
+    only, so a brain whose sessions run in Codex never had a case to judge. Never raises."""
+    tools, prompts = [], []
+    try:
+        hits = glob.glob(os.path.join(CODEX_DIR, "sessions", "*", "*", "*", "rollout-*%s.jsonl" % sid))
+        if not hits:
+            return tools, prompts
+        lo = window[0] if window else None
+        hi = window[1] if window else None
+        with io.open(hits[0], encoding="utf-8", errors="replace") as f:
+            for ln in f:
+                if '"response_item"' not in ln:
+                    continue
+                try:
+                    r = json.loads(ln)
+                    ep = calendar.timegm(time.strptime(r.get("timestamp", "")[:19], "%Y-%m-%dT%H:%M:%S"))
+                except Exception:
+                    continue
+                if (lo is not None and ep < lo) or (hi is not None and ep > hi):
+                    continue
+                p = r.get("payload") or {}
+                kind = p.get("type")
+                if kind in ("function_call", "custom_tool_call", "local_shell_call"):
+                    arg = p.get("arguments") or p.get("input") or p.get("action") or ""
+                    if not isinstance(arg, str):
+                        arg = json.dumps(arg, ensure_ascii=False)
+                    tools.append((ep, "tool:" + (p.get("name") or kind), arg[:1200]))
+                elif kind == "message" and p.get("role") in ("assistant", "user"):
+                    text = " ".join(b.get("text") or "" for b in (p.get("content") or []) if isinstance(b, dict))
+                    if not text.strip():
+                        continue
+                    if p["role"] == "assistant":
+                        tools.append((ep, "assistant_text", text[:900]))
+                    elif not text.lstrip().startswith("<"):
+                        prompts.append((ep, "user_prompt", text[:700]))
+    except Exception:
+        return [], []
+    return tools, prompts
 SEEK_BACKOFF = 30 * 60      # the seek aims this far before a window's start, so a line stamped slightly out of order
                             # near the boundary is still read (the per-line stamp check then filters as before)
 
@@ -146,6 +190,8 @@ def _session_scan(sid, window=None):
     hits = glob.glob(os.path.join(PROJ, sid[:8] + "*.jsonl"))
     tools, prompts = [], []
     if not hits:
+        # no Claude transcript: the fire may come from a Codex session, whose rollout carries the same id
+        tools, prompts = _codex_scan(sid, window)
         _SCAN_CACHE[key] = (tools, prompts)
         return tools, prompts
     lo_s = hi_s = None

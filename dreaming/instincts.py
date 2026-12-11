@@ -410,9 +410,26 @@ def emit_tsv(path=None):
     _atomic_write_text(path, out.getvalue())
     return path
 
-def emit_md(path=None):
+def _absent_sources(memory_dir):
+    """Source slugs no memory in memory_dir carries. The curated seed ships with the framework and
+    cites the notes it was learned from; a new install does not have those notes, so a link to one
+    leads nowhere. None when memory_dir is unknown or missing (then every link is written as before)."""
+    if not memory_dir or not os.path.isdir(memory_dir):
+        return None
+    return {i["source"] for i in INSTINCTS
+            if i.get("source") and not os.path.exists(os.path.join(memory_dir, i["source"] + ".md"))}
+
+
+def _src_ref(src, absent):
+    if absent is not None and src in absent:
+        return "seed scar %s, not in this memory" % src
+    return "[[%s]]" % src
+
+
+def emit_md(path=None, memory_dir=None):
     _assert_no_financial_oracles()
     path = path or os.path.join(DREAMING, "INSTINCTS.md")
+    absent = _absent_sources(memory_dir)
     fire = [i for i in INSTINCTS if i["mode"] == "fire"]
     carry = [i for i in INSTINCTS if i["mode"] == "carry"]
     f = io.StringIO()
@@ -426,15 +443,15 @@ def emit_md(path=None):
     f.write("## Reflexes that fire on sight\n\n")
     for it in fire:
         lv = " _(low-validity domain - flag and verify; don't act on the hunch)_" if it.get("validity") == "low" else ""
-        f.write(f"- **{it['id']}** - {it['gut']}{lv}\n  _{it['sting']}_  ([[{it['source']}]])\n")
+        f.write(f"- **{it['id']}** - {it['gut']}{lv}\n  _{it['sting']}_  ({_src_ref(it['source'], absent)})\n")
     guide = [i for i in INSTINCTS if i["mode"] == "guide"]
     if guide:
         f.write("\n## Positive reflexes - the move that WORKED (recognition-primed, not alarm)\n\n")
         for it in guide:
-            f.write(f"- **{it['id']}** - {it['gut']}  ([[{it['source']}]])\n")
+            f.write(f"- **{it['id']}** - {it['gut']}  ({_src_ref(it['source'], absent)})\n")
     f.write("\n## Carried, not auto-fired (too general to fire without nagging, but true)\n\n")
     for it in carry:
-        f.write(f"- **{it['id']}** - {it['gut']}  ([[{it['source']}]])\n")
+        f.write(f"- **{it['id']}** - {it['gut']}  ({_src_ref(it['source'], absent)})\n")
     _atomic_write_text(path, f.getvalue())
     return path
 
@@ -614,7 +631,7 @@ def main(argv=None):
             sys.stderr.write("  %-44s missing: %s\n" % (_id, _miss))
         return 1
     tsv_path = emit_tsv()
-    md_path = emit_md()
+    md_path = emit_md(memory_dir=args.memory_dir)
     emit_compile_receipt(tsv_path, md_path)
     # 2026-09-14: the required-literal pre-filter sidecar tracks the trigger table it was built from; a trigger
     # missing from it is compiled as before, so a failed build here costs speed, never a fire.
@@ -629,6 +646,13 @@ def main(argv=None):
     print(f"instincts: {len(INSTINCTS)} reflexes ({fire} fire, {len(INSTINCTS)-fire} carry); "
           f"INSTINCTS.md + instincts.tsv written")
     _trigger_cost(tsv_path)
+    absent = _absent_sources(args.memory_dir)
+    if absent:
+        n_abs = sum(1 for i in INSTINCTS if i.get("source") in absent)
+        print("SEED SOURCES - %d of %d reflexes cite a note this memory does not hold (the shipped seed's own"
+              % (n_abs, len(INSTINCTS)))
+        print("scars, or a learned reflex whose source slug is misspelt); INSTINCTS.md names them as text, not links."
+              " Your own reflexes: docs/REFLEXES.md")
     stale = stale_sources(args.memory_dir)
     if stale:
         print("STALE SOURCE - these reflexes cite a memory that has been superseded. A stale")

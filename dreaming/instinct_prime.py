@@ -700,6 +700,20 @@ _MEMORY_DIR_FOR_SUPERSESSION = os.environ.get("BRAIN_MEM_DIR") or os.path.expand
 _PART_CACHE = {}
 
 
+def _scar_ref(src):
+    """The scar's source as a link, or as plain text when no memory carries it: the framework's seed reflexes
+    cite the notes they were learned from, which a new install does not have. One stat per rendered line
+    (at most two lines per action); any error keeps the link."""
+    try:
+        if (src and re.match(r"^[A-Za-z0-9_]+$", src)
+                and os.path.isdir(_MEMORY_DIR_FOR_SUPERSESSION)
+                and not os.path.exists(os.path.join(_MEMORY_DIR_FOR_SUPERSESSION, src + ".md"))):
+            return "seed scar %s, not in this memory" % src
+    except Exception:
+        pass
+    return "[[%s]]" % src
+
+
 def _source_supersession(slug):
     """The terminal memory that overtook `slug`, or None when the slug is current or unreadable."""
     if not slug or os.environ.get("INSTINCT_SUPERSEDED_CHECK", "1") == "0":
@@ -1012,7 +1026,7 @@ def _render(fired):
                              "signal (mindware-override), not missing it. Do NOT click past this one: stop and "
                              "act on it now, or say plainly why it does not apply." % (it["_count"], it["_count"]))
             if it["sting"]:
-                lines.append(f"    (scar: {_clip(it['sting'], RENDER_MAX_STING)} -> [[{it['source']}]])")
+                lines.append(f"    (scar: {_clip(it['sting'], RENDER_MAX_STING)} -> {_scar_ref(it['source'])})")
             if it.get("_superseded_by"):
                 lines.append(f"    (SOURCE SUPERSEDED: the memory behind this reflex was overtaken by "
                              f"[[{it['_superseded_by']}]] - the rule above may be stale; read that memory before "

@@ -189,7 +189,13 @@ def prose_fields(rest):
     m = PROSE_LESSON.search(rest)
     wrong, lesson = (rest[:m.start()], rest[m.end():]) if m else (rest, "")
     clean = lambda s: re.sub(r"[;.\s]+$", "", s).strip()
-    return clean(_lead(wrong)), clean(_lead(lesson)), ""
+    # The entry's own "Reflex: <id>" (or "Reflex: none yet") at its end. Until 11 Dec this returned '' and kept
+    # only the lead sentence of each part, so an entry that named its compiled reflex there still read UNCOVERED.
+    reflex = ""
+    marks = list(REFLEX_MARK.finditer(rest))
+    if marks:
+        reflex = re.split(r"[.;](?:\s|$)|\n", rest[marks[-1].end():], maxsplit=1)[0].strip()[:200]
+    return clean(_lead(wrong)), clean(_lead(lesson)), reflex
 
 
 def extract_fields(rest):

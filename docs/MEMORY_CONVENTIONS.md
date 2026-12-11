@@ -42,7 +42,7 @@ for the first six and leaves the rest to the code or to you.
 
 | File | Seeded by install | Kept up by | What it holds |
 |---|---|---|---|
-| `MISTAKES.md` | yes | you | dated corrections; the dream reads it and compiles recurring ones into reflexes |
+| `MISTAKES.md` | yes | you | dated corrections; the dream reads it and compiles recurring ones into reflexes (by hand: `docs/REFLEXES.md`) |
 | `CONSCIENCE.md` | yes | `conscience.py` and the dream | debts and patterns where recent work fell short of the values |
 | `OPEN_QUESTIONS.md` | yes | the dream, or you | checkbox list of what the brain is carrying |
 | `STATE_OF_MIND.md` | yes | the dream | Focus / Worry / Satisfaction lines |

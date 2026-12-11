@@ -143,8 +143,9 @@ STALE - missing" means every hook still runs as its own process. That is the saf
 a hook moves into the dispatcher's process only after `python -X utf8 ~/.claude/dreaming/hook_dispatch_control.py`
 has run it both ways and found the same exit code and output, and a passing run writes
 `hook_dispatch_allow.json`. Run it once the install is settled, and again after editing a hook or after an
-update that brings a new dispatcher or hook; a hook changed since the last run drops back to its own process
-until then. It is worth the minute: on a fresh Windows install it moved 58 hooks in-process and made the hooks
+update. The list names hooks, not versions of them: an edited hook stays in-process unchecked until the control
+runs again, and the whole list lapses (every hook back to its own process) only when `hook_dispatch.py` is newer
+than it. It is worth the minute: on a fresh Windows install it moved 58 hooks in-process and made the hooks
 on each tool call about ten times cheaper (3.7 s to 0.4 s before a tool runs, measured 11 December 2026). Scheduling the dream and the graph
 jobs is separate: `scripts/schedule_brain.py` prints the plan, `--apply` writes the job files and `--apply --load` also starts them (see
 `docs/MACOS_INSTALL.md` and `docs/LINKING.md`). (Checked on fresh Windows and macOS installs, 11 December 2026.)

@@ -33,6 +33,17 @@
           }
         ],
         "matcher": "*"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"{{PYTHON}}\" -B \"{{DREAMING}}/coactivation_log.py\"",
+            "commandWindows": "{{PYTHON}} -B {{DREAMING}}\\coactivation_log.py",
+            "timeout": 10
+          }
+        ],
+        "matcher": "*"
       }
     ],
     "PreToolUse": [
@@ -159,6 +170,16 @@
             "command": "{{PYTHON}} -B {{DREAMING}}\\verify_gate.py --runtime codex",
             "commandWindows": "{{PYTHON}} -B {{DREAMING}}\\verify_gate.py --runtime codex",
             "timeout": 600
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"{{PYTHON}}\" -B \"{{DREAMING}}/coactivation_end.py\"",
+            "commandWindows": "{{PYTHON}} -B {{DREAMING}}\\coactivation_end.py",
+            "timeout": 60
           }
         ]
       }
@@ -350,6 +371,16 @@
             "type": "command",
             "command": "{{PYTHON}} -B {{DREAMING}}\\codex_orders_hook.py",
             "commandWindows": "{{PYTHON}} -B {{DREAMING}}\\codex_orders_hook.py",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"{{PYTHON}}\" -B \"{{DREAMING}}/spread_recall.py\"",
+            "commandWindows": "{{PYTHON}} -B {{DREAMING}}\\spread_recall.py",
             "timeout": 30
           }
         ]

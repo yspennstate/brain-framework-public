@@ -25,6 +25,8 @@ SKIP = {"MEMORY", "INDEX_ARCHIVE", "PREDICTIONS", "STATE_OF_MIND", "OPEN_QUESTIO
         "AUTOBIOGRAPHY", "MODEL_OF_PARTNER", "FASCINATIONS", "THE_OTHER_MINDS", "CONSCIENCE",
         "MISTAKES", "CURIOSITY"}  # substrate pages, not memories (MISTAKES leaked in as a false hub)
 MAX_PER_CMD = 6
+# Claude names its shell tools Bash and PowerShell; Codex hooks report exec, shell, shell_command or exec_command.
+SHELL_TOOLS = ("Bash", "PowerShell", "exec", "shell", "shell_command", "exec_command")
 RX_PATH = re.compile(r"memory[/\\]+([A-Za-z0-9_.-]+?)\.md\b")
 RX_NODE = re.compile(r"brain\.py\s+(?:node|neighbors)\s+([A-Za-z0-9_]+)")
 
@@ -76,8 +78,11 @@ def main():
             s = os.path.basename(fp)[:-3]
             if ok(s):
                 slugs = [s]
-        elif tool in ("Bash", "PowerShell"):
-            slugs = shell_slugs(str(inp.get("command", "") or ""))
+        elif tool in SHELL_TOOLS:
+            cmd = inp.get("command", "") or inp.get("cmd", "") or ""
+            if isinstance(cmd, list):  # Codex can pass argv, e.g. ["bash", "-lc", "cat memory/x.md"]
+                cmd = " ".join(str(c) for c in cmd)
+            slugs = shell_slugs(str(cmd))
         if not slugs:
             return
         sess = data.get("session_id") or "nosess"

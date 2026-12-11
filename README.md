@@ -120,7 +120,7 @@ watch", and `--status` reports no readable report. That is the expected state of
 not a broken install; everything else, recall and the dream included, works without it.
 (Checked on a fresh macOS install, 18 November 2026.)
 
-The first dreams on a new brain end with "dream cycle complete with 5 failed step(s)" and exit 2.
+The first dreams on a new brain end with "dream cycle complete with 7 failed step(s)" and exit 2.
 That is expected too. Three of the steps measure history the brain does not have yet: the mistake
 graph watch needs recorded corrections, the keyword topic nodes need enough memories for a node
 to clear its membership bounds, and the regression gate fails its judge-agenda check and leaves
@@ -128,9 +128,12 @@ three checks incomplete until reflexes have fired and been judged. The two embed
 because no embedding generation exists yet: building one needs `sentence-transformers`, and the
 coverage check stays failed until a generation has been published through
 `dreaming/publish_memory_embeddings.py`, a step the macOS dream defers. Until then recall keeps its
-lexical and graph lanes and the wake check reports the embeddings as missing. Any other failed
+lexical and graph lanes and the wake check reports the embeddings as missing. The last two fail until
+agent sessions have run on the brain: the prompt-archive union finds no prompt ledger, and the retrieval
+trace rebuild finds no transcripts. Any other failed
 step, or a traceback in the dream log under
-`~/.claude/dreaming/logs/`, is a real fault. (Measured on a fresh macOS install, 18 November 2026.)
+`~/.claude/dreaming/logs/`, is a real fault. (Measured on fresh macOS installs, 18 November and
+11 December 2026.)
 
 `python ~/.claude/dreaming/hook_liveness.py` on a fresh install has two lines worth knowing. "Codex
 hooks not installed" means the installer ran without `--merge-codex`; Codex wiring is opt-in, and the

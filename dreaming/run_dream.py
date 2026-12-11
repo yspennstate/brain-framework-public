@@ -100,10 +100,11 @@ TAIL = [
     ("build_series_edges", ["build_series_edges.py", "--quiet"]),
     ("keyword_edges build (+component bridges)", ["build_keyword_edges.py", "--quiet"]),
     ("keyword topic nodes", ["build_keyword_nodes.py"]),
+    # before the gate, which reads its age: after a week with no dream the gate would fail on a table about to be rebuilt
+    ("build_mistake_weights", ["build_mistake_weights.py"]),
     ("regression gate", ["brain_regression_gate.py"]),
     ("build_spread_edges", ["build_spread_edges.py"]),
     ("build_communities", ["build_communities.py", "--quiet"]),
-    ("build_mistake_weights", ["build_mistake_weights.py"]),
     ("build_near_duplicate_report", ["build_near_duplicate_report.py"]),
     ("reflex_precision", ["reflex_precision.py"]),
     ("bridge_health", ["bridge_health.py", "--samples", "150"]),

@@ -732,16 +732,17 @@ try {
 # topics they belong to, and fresh typos earn aliases - without this the topic layer is a
 # one-shot snapshot that silently ages out of his language
 RunPy 'keyword topic nodes (owner vocabulary + graph edges)' @((Join-Path $base 'build_keyword_nodes.py'))
+            # rebuild the mistake severity map the proactive hook uses for mistake-first surfacing. Before the gate, which
+            # reads its age (after a week with no dream it would otherwise fail on a table about to be rebuilt).
+            # Nothing invoked this builder: the table sat at its 2026-08-22 build for eleven days while
+            # 80 new scars carried weight zero and the gate's mistake-class fire rate read 3-10 percent.
+            RunPy 'build_mistake_weights' @((Join-Path $base 'build_mistake_weights.py'))
 # Runs AFTER the rebuild, so it inspects the artifact the next session will actually use.
 # Answers the two failures of 07-25: enforcement silently switched to shadow, and a keyword
 # artifact whose memberships were 57% words the memories never used. Both passed every test.
 RunPy 'regression gate (enforcement live, artifact sane, recall still fires)' @((Join-Path $base 'brain_regression_gate.py'))
             # rebuild the association graph the spreading-activation recall walks (Hebbian co-reads + wiki-links + orphan + series + keyword edges)
             RunPy 'build_spread_edges' @((Join-Path $base 'build_spread_edges.py'))
-            # rebuild the mistake severity map the proactive hook uses for mistake-first surfacing.
-            # Nothing invoked this builder: the table sat at its 2026-08-22 build for eleven days while
-            # 80 new scars carried weight zero and the gate's mistake-class fire rate read 3-10 percent.
-            RunPy 'build_mistake_weights' @((Join-Path $base 'build_mistake_weights.py'))
             # near-duplicate report (pattern separation): proposals only, applied by nobody automatically.
             # 2026-09-02: 4,836 pairs above cosine 0.97 in a 14.8k corpus, 23 of them already linked.
             RunPy 'build_near_duplicate_report' @((Join-Path $base 'build_near_duplicate_report.py'))

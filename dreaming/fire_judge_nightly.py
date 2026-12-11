@@ -17,9 +17,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # BRAIN_PROJECT_SLUG under ~/.claude/projects (the slug is the working directory with separators replaced by dashes),
 # else the home folder's slug, as the memory folder is found. The old default, a folder named "default" that nothing
 # makes, left the judge with no transcript and 0 cases a night on every install that did not set the variable (5 Nov).
+def _marker_slug():
+    """The slug bootstrap/install.py writes to dreaming/BRAIN_SLUG (the project directory the brain was
+    installed for), or ''. Without it, an install whose project directory is not the home directory looked
+    for transcripts under the home folder's slug and found none (11 Dec, fresh install)."""
+    try:
+        with io.open(os.path.join(HERE, "BRAIN_SLUG"), encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError:
+        return ""
+
+
 PROJ = os.environ.get("BRAIN_PROJECT_DIR") or os.path.join(
     os.path.expanduser("~"), ".claude", "projects", os.environ.get("BRAIN_PROJECT_SLUG") or os.environ.get("BRAIN_SLUG")
-    or os.path.expanduser("~").replace(":", "-").replace(chr(92), "-").replace("/", "-"))
+    or _marker_slug() or os.path.expanduser("~").replace(":", "-").replace(chr(92), "-").replace("/", "-"))
 OUTLOG = os.path.join(HERE, "judged_nightly.jsonl")
 
 

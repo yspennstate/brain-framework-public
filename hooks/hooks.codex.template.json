@@ -374,16 +374,6 @@
             "timeout": 30
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"{{PYTHON}}\" -B \"{{DREAMING}}/spread_recall.py\"",
-            "commandWindows": "{{PYTHON}} -B {{DREAMING}}\\spread_recall.py",
-            "timeout": 30
-          }
-        ]
       }
     ]
   }

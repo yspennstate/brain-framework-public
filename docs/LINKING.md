@@ -41,8 +41,8 @@ Memories read together in one session are linked, and the link grows with repeti
   than an author's cross-reference.
 
 Must be running: both hooks, on every runtime that does the work. The Claude template
-(`hooks/settings.hooks.flat.template.json`) wires them. `hooks/hooks.codex.template.json` does not, so a brain
-whose sessions run mostly in Codex learns co-read links only if its host wires the two scripts some other way.
+(`hooks/settings.hooks.flat.template.json`) and the Codex template (`hooks/hooks.codex.template.json`) both
+wire them; the logger reads Claude's Read, Bash and PowerShell calls and Codex's shell calls.
 
 ## 3. Links built at night by machine
 

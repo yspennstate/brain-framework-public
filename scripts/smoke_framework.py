@@ -10,10 +10,10 @@ Run it from a fresh clone or a vendored copy of this repository:
     python scripts/smoke_framework.py [--receipt smoke_receipt.json]
 
 By default it tests the checkout it sits in, not an installed home. bootstrap/install.py places
-only the roots in its SUBSYSTEMS map, and some components checked here (the math brain, the film
-brain) are not among them. --installed HOME tests an install instead: after
-`install.py --home HOME --apply`, it copies back only what the installer placed there, so a
-checked component the install lacks fails as absent. --receipt writes the kind of tree tested, a
+only the roots in its SUBSYSTEMS map, and one component checked here (the film brain) is not
+among them. --installed HOME tests an install instead: after `install.py --home HOME --apply`, it
+copies back only what the installer placed there. A component the installer places but the install
+lacks fails as absent; one the installer never places is reported as not tested. --receipt writes the kind of tree tested, a
 hash over its files, the commit, the installer's hash and every check to a JSON file.
 
 Every component runs against a throwaway directory via its documented seam (see
@@ -374,7 +374,8 @@ def main(argv=None) -> int:
                     help="write what was tested (tree kind, commit, installer hash, checks) as JSON")
     ap.add_argument("--installed", metavar="HOME",
                     help="test what bootstrap/install.py placed under HOME (run it with --home HOME --apply first) "
-                         "instead of this checkout; a checked component the install did not place fails as absent")
+                         "instead of this checkout; a component the installer places but the install lacks fails as absent, "
+                         "one it never places is reported as not tested")
     args = ap.parse_args(argv)
 
     tmp = tempfile.mkdtemp(prefix="framework_smoke_")

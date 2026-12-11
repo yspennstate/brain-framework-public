@@ -136,6 +136,7 @@ What the test run printed with the system Python 3.9:
 The math-brain failures come from the Python version: run by hand, the math brain stops at
 `from enum import StrEnum`, which Python added in 3.11. Use 3.11 or newer for those checks. The film brain can be used from the checkout (`filmbrain/`, run
 `python3 ingest/load_craft.py` there), which is why the checkout run passes its film checks.
+Since 11 December 2026 the installed run reports the film brain as not tested rather than failed.
 
 To see what you have installed, layer by layer:
 

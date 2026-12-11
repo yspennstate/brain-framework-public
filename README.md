@@ -258,8 +258,9 @@ python scripts/smoke_framework.py --installed <empty dir> --receipt installed.js
 ```
 
 The installed run copies back only what the installer placed and checks that, so a component
-the install lacks fails as absent. At present it passes every check for what the installer
-carries, the math brain included, and reports the film brain absent (checked 18 November 2026). `--receipt PATH` records the
+the installer places but the install lacks fails as absent. The film brain, which the installer
+does not place, is reported as not tested. A fresh install passes all 20 checks, the math brain
+included (checked 11 December 2026). `--receipt PATH` records the
 kind of tree tested, a hash over its files, the commit and the installer's hash beside every
 check.
 

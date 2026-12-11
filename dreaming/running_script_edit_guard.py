@@ -29,7 +29,13 @@ def norm(p, cwd=None):
     # Git Bash spellings: ~ is home, /tmp is the Windows temp folder, /c/... is C:/...
     if p.startswith("~"):
         p = os.path.expanduser(p)
-    elif p == "/tmp" or p.startswith("/tmp/"):
+    if os.name != "nt":
+        if not os.path.isabs(p):
+            if not cwd:
+                return None
+            p = os.path.join(cwd, p)
+        return os.path.normpath(p)
+    if p == "/tmp" or p.startswith("/tmp/"):
         tmp = os.environ.get("TEMP") or os.path.join(os.path.expanduser("~"), "AppData", "Local", "Temp")
         p = tmp + p[4:]
     m = re.match(r"^/([a-zA-Z])(/.*)?$", p)

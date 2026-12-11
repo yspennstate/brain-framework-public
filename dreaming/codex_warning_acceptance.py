@@ -51,6 +51,9 @@ EVENTS = ("UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop")
 # UserPromptSubmit 17 -> 18 on 2026-09-20 18:5x: owner_board_hook.py, his board for the scheduled tasks (the
 # 18:37 order: "a whole tasks thing in the brain that the schedules keep reading, that agents like you keep reading").
 EXPECTED_HANDLER_COUNTS = {"UserPromptSubmit": 18, "PreToolUse": 6, "PostToolUse": 1, "Stop": 4}
+# What hooks/hooks.codex.template.json wires on a public install: the set above less the movie alert, plus the
+# public advisory hooks below. Either shape passes, each exactly; anything else is still refused.
+PUBLIC_TEMPLATE_COUNTS = {"UserPromptSubmit": 22, "PreToolUse": 7, "PostToolUse": 5, "Stop": 7}
 REFLEX_EVENTS = frozenset(("UserPromptSubmit", "PreToolUse"))
 STOP_GUARD_EVENTS = frozenset(("UserPromptSubmit", "Stop"))
 REFLEX_NAME = "codex_reflex_hook.py"
@@ -132,6 +135,18 @@ ADVISORY_SCRIPTS = frozenset(_norm_script(str(p)) for p in (
     Path.home() / ".claude" / "dreaming" / "prompt_archive.py",
     # 2026-09-20 18:5x: the owner board for the scheduled tasks (runtime argument, JSON output on Codex)
     Path.home() / ".claude" / "dreaming" / "owner_board_hook.py",
+    # 2026-12-11: hooks the public Codex template wires that this list had never learned, so every public install
+    # read 24 contract failures on every wake. The installer puts restart_handoff_hook.py in the dreaming folder.
+    Path.home() / ".claude" / "dreaming" / "restart_handoff_hook.py",
+    Path.home() / ".claude" / "dreaming" / "verify_sense.py",
+    Path.home() / ".claude" / "dreaming" / "verify_gate.py",
+    Path.home() / ".claude" / "dreaming" / "primary_hook.py",
+    Path.home() / ".claude" / "dreaming" / "codex_orders_hook.py",
+    Path.home() / ".claude" / "dreaming" / "live_inbox_hook.py",
+    Path.home() / ".claude" / "dreaming" / "compact_hooks.py",
+    Path.home() / ".claude" / "dreaming" / "recognize_on_read.py",
+    Path.home() / ".claude" / "dreaming" / "coactivation_log.py",
+    Path.home() / ".claude" / "dreaming" / "coactivation_end.py",
 ))
 # The only extra arguments an advisory hook may carry, by script: these three need to know they run under
 # Codex (the payload's session key and the ledger's source column differ by runtime). Any other extra
@@ -141,6 +156,10 @@ ADVISORY_EXTRA_ARGS = {
     _norm_script(str(Path.home() / ".claude" / "dreaming" / "task_checklist_hook.py")): ["--hook", "--runtime", "codex"],
     _norm_script(str(Path.home() / ".claude" / "dreaming" / "prompt_archive.py")): ["--runtime", "codex"],
     _norm_script(str(Path.home() / ".claude" / "dreaming" / "owner_board_hook.py")): ["--hook", "--runtime", "codex"],
+    _norm_script(str(Path.home() / ".claude" / "dreaming" / "verify_gate.py")): ["--runtime", "codex"],
+    _norm_script(str(Path.home() / ".claude" / "dreaming" / "primary_hook.py")): ["--runtime", "codex"],
+    _norm_script(str(Path.home() / ".claude" / "dreaming" / "live_inbox_hook.py")): ["--runtime", "codex"],
+    _norm_script(str(Path.home() / ".claude" / "dreaming" / "compact_hooks.py")): ["--codex"],
 }
 SCOPED_MATCHER_SCRIPTS = frozenset((
     "project_memory_hot_hook.py", "push_reminder.py",
@@ -402,9 +421,10 @@ def validate(config: Any) -> list[str]:
         if strong_count > (1 if event == STRONG_NODES_EVENT else 0):
             problems.append(f"{event}: unexpected strong-nodes fire handler")
         core_count = len(handlers) - strong_count
-        if core_count != EXPECTED_HANDLER_COUNTS[event]:
+        if core_count not in (EXPECTED_HANDLER_COUNTS[event], PUBLIC_TEMPLATE_COUNTS[event]):
             problems.append(
-                f"{event}: expected {EXPECTED_HANDLER_COUNTS[event]} core handlers, found {core_count}"
+                f"{event}: expected {EXPECTED_HANDLER_COUNTS[event]} core handlers "
+                f"({PUBLIC_TEMPLATE_COUNTS[event]} on a public install), found {core_count}"
             )
         for index, (handler, command) in enumerate(zip(handlers, commands)):
             if handler.get("type") != "command":

@@ -591,7 +591,7 @@ The isolated branch implements:
 | Theory component | Code | Rollback/status |
 |---|---|---|
 | strength-weighted semantic corrector | `dreaming/brain.py::_semantic_scores` | `BRAIN_SEM_CENTROID=1` |
-| separate mass/coherence/effective-count diagnostics | same function, optional `diag` dict | observational only |
+| evidence diagnostics (`b_hat`, `n_eff`) | same function, optional `diag` dict | observational only |
 | two-scale salience head and type plateau | `dreaming/salience.py` | `BRAIN_RECENCY_V1=1` |
 | two-scale replay schedule | `dreaming/diffusion_replay.py` | pure module |
 | dream replay integration | `dreaming/dream.py` | `BRAIN_DIFFUSION_REPLAY_V1=1` |
@@ -601,10 +601,14 @@ The isolated branch implements:
 | frozen negative controls | `dreaming/eval_diffusion_controls.py` | target/type/time controls |
 | same-noise selector evaluator | `dreaming/eval_diffusion_sampling.py` | shared exponential clocks |
 
-Only the first rows ship in this repository: the semantic corrector in `dreaming/brain.py`
-(`BRAIN_SEM_CENTROID`) and the two-scale salience head in `dreaming/salience.py`
-(`BRAIN_RECENCY_V1`). The replay schedule, its dream integration, and the tests and evaluators
-listed above stayed on the isolated branch and are not included here.
+Every row except the dream integration ships in this repository: the semantic corrector in
+`dreaming/brain.py` (`BRAIN_SEM_CENTROID`), the two-scale salience head in `dreaming/salience.py`
+(`BRAIN_RECENCY_V1`), the replay schedule in `dreaming/diffusion_replay.py`, its tests, and the
+three evaluators, with `dreaming/analyze_diffusion_replay.py` for the uncertainty tables. The
+nightly dream does not call the replay schedule, so `BRAIN_DIFFUSION_REPLAY_V1` has no effect
+here (the dream carries a simpler mid-age band of its own, off unless `BRAIN_REPLAY_BAND=1`); run the evaluators by hand (`--help` lists their inputs; they read the memory folder the
+brain reads unless `--memory-dir` names another). The 23 tests run with
+`python -m unittest test_diffusion_replay test_diffusion_integration` from `dreaming/`.
 
 The live main tree is not silently overwritten. Promotion requires review,
 re-running the frozen gates, committing the isolated branch, and integrating under a

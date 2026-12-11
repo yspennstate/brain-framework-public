@@ -20,6 +20,15 @@
             "{{DREAMING}}\\spread_recall.py"
           ],
           "timeout": 600
+        },
+        {
+          "type": "command",
+          "command": "python",
+          "args": [
+            "-s",
+            "{{DREAMING}}\\recognize_on_read.py"
+          ],
+          "timeout": 600
         }
       ]
     },
@@ -32,6 +41,24 @@
           "args": [
             "-s",
             "{{DREAMING}}\\error_monitor.py"
+          ],
+          "timeout": 600
+        },
+        {
+          "type": "command",
+          "command": "python",
+          "args": [
+            "-s",
+            "{{DREAMING}}\\coactivation_log.py"
+          ],
+          "timeout": 600
+        },
+        {
+          "type": "command",
+          "command": "python",
+          "args": [
+            "-s",
+            "{{DREAMING}}\\recognize_on_read.py"
           ],
           "timeout": 600
         }

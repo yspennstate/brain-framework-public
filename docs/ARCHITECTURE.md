@@ -223,4 +223,5 @@ The math server and its keeper share two rules. They run windowless at BelowNorm
 throttling disabled, nice 10 elsewhere (`dreaming/runtime.py`), and they wait rather than start or load while the
 machine is short of memory or disk (`dreaming/server_safety.py`); neither stops other work to make room. On macOS and Linux,
 `dreaming/posix_proc.py` stands in for the Win32 process calls. The measurements behind each of these, including
-what was tried and did not land, are in `docs/recall-10x-2026-10.md` and `framework/docs/RECALL_LEVERS.md`.
+what was tried and did not land, are in `docs/RECALL_LEVERS.md` and in `docs/recall-10x-2026-10.md` of the public math
+brain repository (https://github.com/yspennstate/math-brain-public).

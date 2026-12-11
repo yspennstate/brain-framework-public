@@ -75,8 +75,8 @@ machine-specific constants parameterized and worked examples kept synthetic.
   `examples/`: `generate_benchmark_sample.py` prints a small deterministic benchmark sample
   with its manifest, `materialize_benchmark.py` writes a certified synthetic bank to ignored
   local storage, and `run_challenge_study.py` runs a sealed holdout study from a clean, exact
-  revision. The larger research bank used in our own tests is not published, because its
-  generator computes the bank's answer keys.
+  revision. The larger research bank used in our own tests, its generator and its notes
+  builders are not part of this repository.
 - `filmbrain/` — the film-making brain: the same shape as `mathbrain/`, in a domain where the
   facts are craft rather than theorems. An authored ontology of about six hundred nodes (camera,
   light and colour, editing, sound, narration, animation, story, VFX, pipeline, delivery,

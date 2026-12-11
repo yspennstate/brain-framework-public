@@ -123,8 +123,10 @@ not a broken install; everything else, recall and the dream included, works with
 The first dreams on a new brain end with "dream cycle complete with N failed step(s)" and exit 2, with N
 between 3 and 7. That is expected too. Three steps always fail at first because they measure history
 the brain does not have yet: the mistake graph watch needs recorded corrections, the keyword topic
-nodes need enough memories for a node to clear its membership bounds, and the regression gate fails
-its judge-agenda check and leaves three checks incomplete until reflexes have fired and been judged.
+nodes need enough memories for a node to clear its membership bounds, and the regression gate leaves
+its topic-generation and memory-graph checks incomplete until the brain holds enough memories. Its two
+judge checks pass as not applicable while no reflex has fired; once reflexes fire, they fail if a fire's
+session transcript cannot be found, and the failure names the folders searched.
 The two embedding steps fail when the interpreter lacks numpy or `sentence-transformers`; until an
 embedding generation exists recall keeps its lexical and graph lanes and the wake check reports the
 embeddings as missing. With both installed the dream builds and publishes the first generation

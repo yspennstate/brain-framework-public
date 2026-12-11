@@ -5,7 +5,15 @@ import tempfile
 import unittest
 from unittest import mock
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # numpy is optional for the brain; these tests exercise the numpy paths
+    np = None
+
+
+def setUpModule():
+    if np is None:
+        raise unittest.SkipTest("numpy is not installed")
 
 import analyze_diffusion_replay as replay_analysis
 import brain

@@ -770,7 +770,8 @@ def check_judge_agenda():
     Built in a subprocess with a hard timeout so a hang here is a FAIL, never a hang of this gate."""
     code = ("import sys, os; sys.path.insert(0, %r); import fire_judge_nightly as fj; s = fj.agenda_section(); "
             "print(len(s)); print(s.count('\"path\": \"')); print('\"reason\": \"' in s); print('suppressed' in s.lower()); "
-            "print(getattr(fj, 'recent_fire_count', lambda: -1)())" % HERE)
+            "print(getattr(fj, 'recent_fire_count', lambda: -1)()); "
+            "print(getattr(fj, 'PROJ', '?')); print(getattr(fj, 'CODEX_DIR', '?'))" % HERE)
     t0 = time.time()
     try:
         proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
@@ -787,6 +788,8 @@ def check_judge_agenda():
     try:
         length, n_path, has_reason, has_supp = int(lines[0]), int(lines[1]), lines[2] == "True", lines[3] == "True"
         n_fires = int(lines[4]) if len(lines) > 4 else -1
+        looked = "Claude transcripts in %s, Codex sessions in %s" % (
+            lines[5] if len(lines) > 5 else "?", lines[6] if len(lines) > 6 else "?")
     except Exception:
         record("judge", "judge agenda builds within budget", "FAIL", "unreadable output: %r" % (proc.stdout or "")[:120])
         return
@@ -799,10 +802,37 @@ def check_judge_agenda():
                "%.1f s, nothing to judge: no fire in the last 24 h" % dt)
     else:
         record("judge", "judge agenda builds within budget", "FAIL",
-               "%.1f s, %d chars from %s fires in the last 24 h (no case built: are the session transcripts "
-               "where fire_judge_nightly.PROJ looks?)" % (dt, length, n_fires if n_fires >= 0 else "an unknown number of"))
+               "%.1f s, %d chars from %s fires in the last 24 h (no case built; looked for %s)"
+               % (dt, length, n_fires if n_fires >= 0 else "an unknown number of", looked))
+    n_supp = _recent_rows("instinct_suppressed.tsv")
+    if n_fires == 0 and n_supp == 0:
+        # Nothing fired and nothing was held back: there were no cases to carry anything. Fires without a
+        # suppressed section stay INCOMPLETE below - on a busy brain that is how a silent suppression log shows.
+        record("judge", "judge cases carry path and reason", "PASS",
+               "not applicable: no fire and no suppressed fire in the last 24 h")
+        return
     record("judge", "judge cases carry path and reason", "PASS" if (n_path > 0 and has_reason and has_supp) else "INCOMPLETE",
            "path on %d cases, reason %s, suppressed section %s (INCOMPLETE when the day logged no suppressed fire)" % (n_path, has_reason, has_supp))
+
+
+def _recent_rows(name, days=1):
+    """Rows of a fire log beside this script stamped in the last `days` (first column epoch seconds), 0 when the
+    file is absent, -1 when it cannot be read."""
+    cutoff = time.time() - days * 86400
+    n = 0
+    try:
+        with io.open(os.path.join(HERE, name), encoding="utf-8", errors="replace") as f:
+            for ln in f:
+                try:
+                    if float(ln.split("\t", 1)[0]) >= cutoff:
+                        n += 1
+                except Exception:
+                    continue
+    except FileNotFoundError:
+        return 0
+    except Exception:
+        return -1
+    return n
 
 
 def check_keyword_artifact():

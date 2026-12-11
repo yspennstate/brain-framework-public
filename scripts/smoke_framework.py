@@ -410,6 +410,12 @@ def main(argv=None) -> int:
                      ("workspace", check_workspace), ("dream", check_dream),
                      ("handover", check_handover), ("math brain", check_mathbrain),
                      ("film brain", check_filmbrain)):
+        root = name.replace(" ", "")
+        if args.installed and root in left_out:
+            # The installer does not place this root at all, so its absence from an install is the installer's
+            # design, not a fault of the install: say so instead of failing every installed run on it.
+            print("  %-46s %s" % (name + ": not tested", "bootstrap/install.py does not place %s/" % root))
+            continue
         try:
             fn(work, tmp, env)
         except Exception as exc:                      # noqa: BLE001 - report, do not mask

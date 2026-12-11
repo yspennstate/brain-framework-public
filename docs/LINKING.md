@@ -95,9 +95,10 @@ Must be running: `brain_graph/bin/run_graph.py` on a schedule.
 - `fast` every five minutes (the same capture plus the fast layer, `live_delta.py`).
 - `build` every six hours (rebuilds `store/` from all events and swaps it in atomically).
 
-Windows task definitions and the hidden launcher are in `docs/brain_for_all/windows_tasks/`
-(`BrainGraphCapture1h.xml`, `BrainGraphFast5m.xml`, `BrainGraphBuild6h.xml`, `run_graph.vbs`). macOS and Linux
-have no task definitions in this repository yet. If no capture runs, `graph_learn.py --dry` reports
+`python scripts/schedule_brain.py` installs these three jobs, the nightly dream and the 15-minute index refresh
+on macOS (launchd agents), Linux (systemd user timers) or Windows (the task definitions and hidden launcher in
+`docs/brain_for_all/windows_tasks/`). Without `--apply` it only prints the plan; `--apply` writes the files and
+`--apply --load` also starts them. If no capture runs, `graph_learn.py --dry` reports
 `judged 0` in every lane and the graph weight never moves; check for `~/.claude/brain_graph/live/LEARNING_LOG.md`
 before treating this layer as learning. Builds leave Codex events out unless `BRAIN_GRAPH_ALLOW_CODEX_EVENTS=1`,
 because Codex session ids in those events cannot yet be resolved to a session kind. The first capture reads up

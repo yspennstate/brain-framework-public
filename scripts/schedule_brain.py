@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""schedule_brain.py - install the background jobs that keep an installed brain learning.
+
+Several layers of the brain are built by jobs that run on a clock, not inside a session (docs/LINKING.md):
+
+  dream          nightly         dreaming/run_dream.py: indexes, reflexes, and the night edge builders
+  bm25-refresh   every 15 min    dreaming/bm25.py refresh: new memories become searchable, fresh wiki links
+  graph-fast     every 5 min     brain_graph/bin/run_graph.py fast: new transcript touches into the fast layer
+  graph-capture  every hour      brain_graph/bin/run_graph.py capture: touch events, then the learner
+  graph-build    every 6 hours   brain_graph/bin/run_graph.py build: rebuild the use-learned graph store
+
+If none of these run, the brain still answers, but recall's graph lane never learns from use and the night
+builders only run when someone starts a dream by hand. This script writes one job per line above for the
+operating system it runs on:
+
+  macOS    launchd agents in ~/Library/LaunchAgents (label prefix local.brain.)
+  Linux    systemd user units in ~/.config/systemd/user (brain-<job>.service / .timer)
+  Windows  the task definitions in docs/brain_for_all/windows_tasks/, registered with schtasks /Create /XML
+
+It prints what it would do and changes nothing unless --apply is given. --apply writes the files; it loads
+them only with --load as well, so a person can read the files first. --remove takes them away again.
+
+Usage:
+  python scripts/schedule_brain.py                    # show the plan
+  python scripts/schedule_brain.py --apply            # write the job files
+  python scripts/schedule_brain.py --apply --load     # write and start them
+  python scripts/schedule_brain.py --remove [--load]  # delete them (and unload)
+  options: --only dream,graph-capture   --python /path/to/python   --home DIR (for a test home)
+
+Before the first graph capture: it reads up to 40 days of transcripts, so check free disk first.
+"""
+import argparse
+import os
+import platform
+import shlex
+import shutil
+import subprocess
+import sys
+
+JOBS = [
+    # name, script under the brain home, arguments, kind, value
+    # kind "interval": seconds between runs; kind "daily": (hour, minute)
+    ("dream", "dreaming/run_dream.py", [], "daily", (4, 30)),
+    ("bm25-refresh", "dreaming/bm25.py", ["refresh"], "interval", 15 * 60),
+    ("graph-fast", "brain_graph/bin/run_graph.py", ["fast"], "interval", 5 * 60),
+    ("graph-capture", "brain_graph/bin/run_graph.py", ["capture"], "interval", 60 * 60),
+    ("graph-build", "brain_graph/bin/run_graph.py", ["build"], "interval", 6 * 60 * 60),
+]
+WINDOWS_XML = {
+    "dream": "BrainDream.xml",
+    "graph-fast": "BrainGraphFast5m.xml",
+    "graph-capture": "BrainGraphCapture1h.xml",
+    "graph-build": "BrainGraphBuild6h.xml",
+}
+LABEL = "local.brain."
+
+
+def brain_home(home):
+    return os.path.join(home, ".claude")
+
+
+def job_cmd(py, home, job):
+    name, script, args, _, _ = job
+    path = os.path.join(brain_home(home), *script.split("/"))
+    return [py, "-B", path] + args, path
+
+
+def plist(label, argv, workdir, log, kind, value):
+    def esc(s):
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    args = "\n".join("    <string>%s</string>" % esc(a) for a in argv)
+    if kind == "interval":
+        when = "  <key>StartInterval</key>\n  <integer>%d</integer>" % value
+    else:
+        when = ("  <key>StartCalendarInterval</key>\n  <dict>\n    <key>Hour</key>\n    <integer>%d</integer>\n"
+                "    <key>Minute</key>\n    <integer>%d</integer>\n  </dict>" % value)
+    return """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>%s</string>
+  <key>ProgramArguments</key>
+  <array>
+%s
+  </array>
+  <key>WorkingDirectory</key>
+  <string>%s</string>
+%s
+  <key>RunAtLoad</key>
+  <false/>
+  <key>Nice</key>
+  <integer>10</integer>
+  <key>LowPriorityIO</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>%s</string>
+  <key>StandardErrorPath</key>
+  <string>%s</string>
+</dict>
+</plist>
+""" % (esc(label), args, esc(workdir), when, esc(log), esc(log))
+
+
+def systemd_units(name, argv, workdir, kind, value):
+    service = """[Unit]
+Description=brain %s
+
+[Service]
+Type=oneshot
+WorkingDirectory=%s
+ExecStart=%s
+Nice=10
+IOSchedulingClass=idle
+""" % (name, workdir, " ".join(shlex.quote(a) for a in argv))
+    if kind == "interval":
+        when = "OnBootSec=%ds\nOnUnitActiveSec=%ds" % (min(value, 600), value)
+    else:
+        when = "OnCalendar=*-*-* %02d:%02d:00\nPersistent=true" % value
+    timer = """[Unit]
+Description=brain %s timer
+
+[Timer]
+%s
+
+[Install]
+WantedBy=timers.target
+""" % (name, when)
+    return service, timer
+
+
+def run(cmd, load):
+    print("   $ " + " ".join(shlex.quote(c) for c in cmd))
+    if load:
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        out = (p.stdout + p.stderr).strip()
+        print("     rc %d%s" % (p.returncode, (": " + out[:300]) if out else ""))
+        return p.returncode
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description="install the brain's background jobs")
+    ap.add_argument("--apply", action="store_true", help="write the job files")
+    ap.add_argument("--load", action="store_true", help="also start (or with --remove, stop) them")
+    ap.add_argument("--remove", action="store_true", help="delete the job files")
+    ap.add_argument("--only", default="", help="comma-separated job names")
+    ap.add_argument("--python", default=sys.executable)
+    ap.add_argument("--home", default=os.path.expanduser("~"))
+    ap.add_argument("--os", default=platform.system(), help=argparse.SUPPRESS)
+    a = ap.parse_args()
+    home = os.path.abspath(a.home)
+    want = set(x.strip() for x in a.only.split(",") if x.strip())
+    jobs = [j for j in JOBS if not want or j[0] in want]
+    unknown = want - set(j[0] for j in JOBS)
+    if unknown:
+        sys.exit("unknown job(s): %s" % ", ".join(sorted(unknown)))
+    write = a.apply or a.remove
+    mode = "remove" if a.remove else ("apply" if a.apply else "plan only (nothing changes; add --apply)")
+    print("brain jobs, %s, home %s: %s" % (a.os, home, mode))
+    missing = 0
+    for job in jobs:
+        argv, path = job_cmd(a.python, home, job)
+        if not os.path.exists(path) and not (a.os == "Windows" and job[0] in WINDOWS_XML):
+            print("  [missing] %s: %s is not installed; run bootstrap/install.py first" % (job[0], path))
+            missing += 1
+    logdir = os.path.join(brain_home(home), "logs", "scheduled")
+    rc = 0
+
+    if a.os == "Darwin":
+        agents = os.path.join(home, "Library", "LaunchAgents")
+        uid = str(os.getuid()) if hasattr(os, "getuid") else "UID"
+        for job in jobs:
+            name, _, _, kind, value = job
+            argv, path = job_cmd(a.python, home, job)
+            label = LABEL + name
+            dest = os.path.join(agents, label + ".plist")
+            print("  %s -> %s" % (name, dest))
+            if a.remove:
+                rc |= run(["launchctl", "bootout", "gui/%s/%s" % (uid, label)], a.load)
+                if write and os.path.exists(dest):
+                    os.remove(dest)
+                continue
+            body = plist(label, argv, os.path.dirname(path), os.path.join(logdir, name + ".log"), kind, value)
+            if write:
+                os.makedirs(agents, exist_ok=True)
+                os.makedirs(logdir, exist_ok=True)
+                with open(dest, "w", encoding="utf-8", newline="\n") as fh:
+                    fh.write(body)
+                if shutil.which("plutil"):
+                    run(["plutil", "-lint", dest], True)
+            rc |= run(["launchctl", "bootstrap", "gui/%s" % uid, dest], a.load)
+
+    elif a.os == "Linux":
+        units = os.path.join(home, ".config", "systemd", "user")
+        for job in jobs:
+            name, _, _, kind, value = job
+            argv, path = job_cmd(a.python, home, job)
+            svc, tmr = systemd_units(name, argv, os.path.dirname(path), kind, value)
+            base = os.path.join(units, "brain-" + name)
+            print("  %s -> %s.service / .timer" % (name, base))
+            if a.remove:
+                rc |= run(["systemctl", "--user", "disable", "--now", "brain-%s.timer" % name], a.load)
+                for ext in (".service", ".timer"):
+                    if write and os.path.exists(base + ext):
+                        os.remove(base + ext)
+                continue
+            if write:
+                os.makedirs(units, exist_ok=True)
+                for ext, body in ((".service", svc), (".timer", tmr)):
+                    with open(base + ext, "w", encoding="utf-8", newline="\n") as fh:
+                        fh.write(body)
+        if not a.remove:
+            rc |= run(["systemctl", "--user", "daemon-reload"], a.load)
+            for job in jobs:
+                rc |= run(["systemctl", "--user", "enable", "--now", "brain-%s.timer" % job[0]], a.load)
+        print("  (jobs stop at logout unless lingering is on: loginctl enable-linger $USER)")
+
+    elif a.os == "Windows":
+        here = os.path.dirname(os.path.abspath(__file__))
+        xmldir = os.path.join(os.path.dirname(here), "docs", "brain_for_all", "windows_tasks")
+        vbs_src = os.path.join(xmldir, "run_graph.vbs")
+        vbs_dst = os.path.join(brain_home(home), "brain_graph", "bin", "run_graph.vbs")
+        if any(j[0].startswith("graph-") for j in jobs) and not os.path.exists(vbs_dst):
+            print("  run_graph.vbs -> %s" % vbs_dst)
+            if a.apply and os.path.exists(vbs_src):
+                os.makedirs(os.path.dirname(vbs_dst), exist_ok=True)
+                shutil.copyfile(vbs_src, vbs_dst)
+        for job in jobs:
+            name = job[0]
+            xml = WINDOWS_XML.get(name)
+            task = os.path.splitext(xml)[0] if xml else "Brain" + name.replace("-", "")
+            if a.remove:
+                rc |= run(["schtasks", "/Delete", "/TN", task, "/F"], a.load)
+                continue
+            if not xml:
+                argv, path = job_cmd(a.python, home, job)
+                print("  %s: no task definition shipped; create a task that runs: %s (every %d min), launched "
+                      "through a hidden wscript launcher so no console window appears"
+                      % (name, " ".join(argv), job[4] // 60))
+                continue
+            src = os.path.join(xmldir, xml)
+            exists = subprocess.run(["schtasks", "/Query", "/TN", task], capture_output=True).returncode == 0
+            if exists:
+                print("  %s: task %s already exists; left as it is (--remove first to replace it)" % (name, task))
+                continue
+            print("  %s -> task %s from %s" % (name, task, src))
+            rc |= run(["schtasks", "/Create", "/TN", task, "/XML", src], a.load and a.apply)
+    else:
+        sys.exit("no scheduler support for %s; run the jobs above with your own scheduler" % a.os)
+
+    if not write:
+        print("plan only: nothing was written. --apply writes the files, --apply --load also starts them.")
+    elif a.remove:
+        print("job files removed%s." % ("" if a.load else "; add --load to also stop jobs that are running"))
+    elif not a.load:
+        print("files written; nothing started. Read them, then run the commands above or add --load.")
+    if missing:
+        print("%d job(s) point at scripts that are not installed yet." % missing)
+    return 1 if rc else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

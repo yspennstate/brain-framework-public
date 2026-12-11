@@ -51,6 +51,15 @@ Without `--apply` this only prints the plan. Read the destinations. On the test 
 The installer does not register any launchd job or cron entry; nothing runs until an agent session
 starts or you run a script yourself.
 
+To have the nightly dream, the index refresh and the use-learned graph run on their own, install
+their launchd agents after the installer (docs/LINKING.md says what each one feeds):
+
+```sh
+"$BRAIN_PY" scripts/schedule_brain.py                  # prints the plan, changes nothing
+"$BRAIN_PY" scripts/schedule_brain.py --apply --load   # writes ~/Library/LaunchAgents/local.brain.*.plist and starts them
+"$BRAIN_PY" scripts/schedule_brain.py --remove --load  # stops and removes them
+```
+
 Back up `~/.claude` before applying if you already have one: applying copies files over what is
 there, it does not merge a customised install. Then:
 

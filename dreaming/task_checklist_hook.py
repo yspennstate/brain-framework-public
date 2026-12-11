@@ -39,10 +39,24 @@ import subprocess
 import sys
 import time
 
+# --store DIR names the store outright (it sets TASK_CHECKLIST_HOME). The hook prints it in the commands it hands agents
+# whenever its own HOME is not the account's home (a brain run with HOME set to a generation folder): an agent's shell has
+# the account's HOME, so the bare command found another store and answered "no entry" for ids the hook had just made.
+if "--store" in sys.argv[1:-1]:
+    _si = sys.argv.index("--store", 1)
+    os.environ["TASK_CHECKLIST_HOME"] = sys.argv[_si + 1]
+    del sys.argv[_si:_si + 2]
+
 HOME =os.path.expanduser("~")
+
+
+def _default_store(home):
+    tree = os.path.join(home, "brain-repo", "12_cognitive_architecture", "task_checklist")
+    return tree if os.path.isdir(os.path.dirname(tree)) else os.path.join(home, ".claude", "task_checklist")
+
+
 _BRAIN_TREE = os.path.join(HOME, "brain-repo", "12_cognitive_architecture", "task_checklist")
-STORE = (os.environ.get("TASK_CHECKLIST_HOME")
-         or (_BRAIN_TREE if os.path.isdir(os.path.dirname(_BRAIN_TREE)) else os.path.join(HOME, ".claude", "task_checklist")))
+STORE = os.environ.get("TASK_CHECKLIST_HOME") or _default_store(HOME)
 LEDGER = os.path.join(STORE, "ledger.jsonl")
 STATE = os.path.join(STORE, "state.json")
 VIEW = os.path.join(STORE, "CHECKLIST.md")
@@ -56,6 +70,22 @@ _LIVE_STORES = {os.path.normcase(os.path.abspath(p)) for p in (_BRAIN_TREE, os.p
 MESH_DB = os.path.join(HOME, ".agents", "coordination", "agent_mesh.sqlite3")
 
 CLI = "python %s" % os.path.abspath(__file__).replace("\\", "/")
+
+
+def _account_home():
+    try:
+        import pwd
+        return pwd.getpwuid(os.getuid()).pw_dir
+    except Exception:          # Windows has no pwd, and there HOME is the account's profile
+        return None
+
+
+try:
+    _acct = _account_home()
+    if _acct and os.path.realpath(_default_store(_acct)) != os.path.realpath(STORE):
+        CLI += ' --store "%s"' % STORE
+except Exception:
+    pass
 MIN_ASK_CHARS = 25
 MAX_QUESTION_CHARS = 160      # longer than this and it is an ask that mentions the list, not a question about it
                               # (the owner's questions run 20-90 characters; real asks 200-900)

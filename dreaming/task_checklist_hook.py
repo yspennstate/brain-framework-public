@@ -98,13 +98,23 @@ try:
         CLI += ' --store "%s"' % STORE
         _pdir = os.path.join(_acct, ".claude")
         _pfile = os.path.join(_pdir, POINTER_NAME)
-        if (os.path.realpath(_acct) != os.path.realpath(HOME) and os.path.isdir(_pdir)
-                and os.path.isfile(os.path.join(STORE, "state.json"))):
+        # Only a hook run writes it (tests and scripts that call the hook under a throwaway HOME pass no --hook or
+        # live under the temp folder), only for an account with no store of its own, and never over a pointer to a
+        # live store that has been written since this one.
+        _state = os.path.join(STORE, "state.json")
+        import tempfile as _tf
+        if ("--hook" in sys.argv and os.path.realpath(_acct) != os.path.realpath(HOME) and os.path.isdir(_pdir)
+                and os.path.isfile(_state)
+                and not os.path.isfile(os.path.join(_default_store(_acct), "state.json"))
+                and (os.environ.get("TASK_CHECKLIST_ACCOUNT_HOME")      # named outright: a test, on purpose
+                     or not os.path.realpath(STORE).startswith(os.path.realpath(_tf.gettempdir()) + os.sep))):
             try:
                 _cur = io.open(_pfile, encoding="utf-8").read().strip()
             except OSError:
                 _cur = None
-            if _cur != STORE:
+            _cur_state = os.path.join(_cur, "state.json") if _cur else ""
+            if _cur != STORE and (not _cur or not os.path.isfile(_cur_state)
+                                  or os.path.getmtime(_cur_state) <= os.path.getmtime(_state)):
                 io.open(_pfile + ".tmp", "w", encoding="utf-8", newline="\n").write(STORE + "\n")
                 os.replace(_pfile + ".tmp", _pfile)
 except Exception:

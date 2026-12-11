@@ -339,7 +339,9 @@ def merge_hooks(settings_path, generated, apply_):
         return (_without_interpreter(h.get("command") or ""), tuple(h.get("args") or ()))
 
     def graph_line(h):
-        return "error_graph" in (h.get("command") or "") + " " + (h.get("commandWindows") or "")
+        # the POSIX line names the hook only by ERROR_GRAPH_MODE: its path is hex, and POSIX drops commandWindows
+        w = (h.get("command") or "") + " " + (h.get("commandWindows") or "")
+        return "error_graph" in w or "ERROR_GRAPH_MODE" in w
 
     def graph_gated(h):
         w = (h.get("command") or "") + " " + (h.get("commandWindows") or "")

@@ -13,6 +13,7 @@ home would use, and --store names the store outright.
  S3 --store with a folder that holds no entry answers "no entry" and writes nothing into the first store
  S4 a bare command (no --store) from the account's home finds the entry through the pointer the hook left there
  S5 an account with a store of its own is not redirected by a pointer: the bare command answers from its own store
+ S6 only a hook run writes the pointer: a command run under the generation HOME leaves it alone
 The account's home is a throwaway folder too (TASK_CHECKLIST_ACCOUNT_HOME), so this runs on Windows as well;
 the real account's store and home are never opened.
 """
@@ -87,6 +88,12 @@ def main():
         check("S3 --store at an empty folder answers no entry and leaves the first store alone",
               "no entry" in o3.lower() and open(st_p, encoding="utf-8").read() == before, o3[:300])
         ptr = os.path.join(ACCT, ".claude", "task_checklist_store")
+        run(gen, ["--hook", "--runtime", "claude"], payload)   # the store exists from the first run, the pointer from the second
+        ptr_written = os.path.isfile(ptr)
+        os.remove(ptr) if ptr_written else None
+        run(gen, ["note", tid, "a command, not a hook run"])
+        check("S6 only a hook run writes the pointer", ptr_written and not os.path.isfile(ptr))
+        run(gen, ["--hook", "--runtime", "claude"], payload)
         rc4, o4 = run(ACCT, ["note", tid, "noted from the account shell"])
         view = open(os.path.join(store, "CHECKLIST.md"), encoding="utf-8").read()
         check("S4 a bare command from the account's home reaches the store through the pointer",
@@ -106,7 +113,7 @@ def main():
     finally:
         for d in (gen, other, empty, ACCT, own):
             shutil.rmtree(d, ignore_errors=True)
-    print("FAIL" if FAILS else "PASS", "- 5 controls, %d failed" % len(FAILS))
+    print("FAIL" if FAILS else "PASS", "- 6 controls, %d failed" % len(FAILS))
     return 1 if FAILS else 0
 
 

@@ -7,6 +7,8 @@
  U3 a second run with the same template changes nothing
  U4 a line whose Windows command changed is updated in place
  U5 a fresh file gets every generated group
+ U6 the same on a POSIX install, where the old line names the graph only by ERROR_GRAPH_MODE (hex path, no
+    commandWindows)
 Only a temporary folder is written.
 """
 import importlib.util
@@ -69,9 +71,21 @@ def main():
         q = os.path.join(tmp, "fresh.json")
         inst.merge_hooks(q, gen, True)
         check("U5 a fresh file gets every group", len(scripts(json.load(open(q)), "PreToolUse")) == 3)
+        hexp = "2f686f6d652f612f2e636c617564652f647265616d696e672f6572726f725f6772617068"
+        old_posix = h("py -B -c \"import os,runpy,sys;os.environ['ERROR_GRAPH_MODE']='shadow';"
+                      "p=bytes.fromhex('%s').decode('utf-8');runpy.run_path(os.path.join(p,'hook.py'))\"" % hexp)
+        new_posix = h("py -B -c \"import os,runpy,sys;p=bytes.fromhex('%s').decode('utf-8');"
+                      "f=os.path.join(os.path.dirname(p),'error_graph_runtime','ENABLED');os.path.exists(f) or sys.exit(0);"
+                      "os.environ['ERROR_GRAPH_MODE']='shadow';runpy.run_path(os.path.join(p,'hook.py'))\"" % hexp)
+        r = os.path.join(tmp, "posix.json")
+        json.dump({"hooks": {"Stop": [{"hooks": [h("py -B stop.py"), old_posix]}]}}, open(r, "w"))
+        inst.merge_hooks(r, {"hooks": {"Stop": [{"hooks": [h("py -B stop.py"), new_posix]}]}}, True)
+        s = scripts(json.load(open(r)), "Stop")
+        check("U6 a POSIX install's old graph line is replaced, not kept beside the new one",
+              len(s) == 2 and sum("ENABLED" in x for x in s) == 1 and sum("ERROR_GRAPH_MODE" in x for x in s) == 1, str(s))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    print("FAIL" if FAILS else "PASS", "- 5 controls, %d failed" % len(FAILS))
+    print("FAIL" if FAILS else "PASS", "- 6 controls, %d failed" % len(FAILS))
     return 1 if FAILS else 0
 
 

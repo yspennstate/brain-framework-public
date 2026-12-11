@@ -393,6 +393,10 @@ def main():
             _order_note = "ok - work_timer.py is final; report/mail/reasoning guards run first"
         print("\nSTOP ORDER (a blocker prevents later warning delivery):")
         print("  " + (_order_bad[0] if _order_bad else _order_note))
+    except FileNotFoundError:
+        # A dream run with HOME set to a generation home has no settings.json there; the live one is not this file.
+        print("\nSTOP ORDER (a blocker prevents later warning delivery):")
+        print("  not applicable - no %s under this HOME" % SETTINGS)
     except Exception as _exc:
         _order_bad.append("Stop order audit failed: %s" % type(_exc).__name__)
 

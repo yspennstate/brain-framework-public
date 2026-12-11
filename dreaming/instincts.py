@@ -416,13 +416,15 @@ def _absent_sources(memory_dir):
     leads nowhere. None when memory_dir is unknown or missing (then every link is written as before)."""
     if not memory_dir or not os.path.isdir(memory_dir):
         return None
+    # Only a bare slug can be looked up; a free-text source ("MISTAKES 2026-09-27 ...", several slugs) is left as written.
     return {i["source"] for i in INSTINCTS
-            if i.get("source") and not os.path.exists(os.path.join(memory_dir, i["source"] + ".md"))}
+            if i.get("source") and re.match(r"^[A-Za-z0-9_]+$", i["source"])
+            and not os.path.exists(os.path.join(memory_dir, i["source"] + ".md"))}
 
 
 def _src_ref(src, absent):
     if absent is not None and src in absent:
-        return "seed scar %s, not in this memory" % src
+        return "source %s, not in this memory" % src
     return "[[%s]]" % src
 
 

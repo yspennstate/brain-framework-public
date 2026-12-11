@@ -20,15 +20,16 @@ compile; edit the JSON and compile again.
 
 The seed reflexes cite the notes they were learned from. Those notes belong to the brain the framework was
 built in and are not shipped, so on your machine `INSTINCTS.md` and the hook name such a source as text
-("seed scar <slug>, not in this memory") rather than as a link. The compile prints how many reflexes do this.
+("source <slug>, not in this memory") rather than as a link. The compile prints how many reflexes do this. The
+same label appears on one of your own reflexes whose `source` slug is misspelt.
 
 ## One reflex, start to finish
 
 Take a correction like this one:
 
-    - 2026-12-09 push not gated on the secret scan: I ran the diff scan and git push in one command
-      joined by a semicolon; the scan reported 2 hits and the push went ahead. Rule: the push runs
-      only if the scan exits clean (scan && push).
+    - 2026-01-15 push went out after a failed secret scan: the scan and the push were one command
+      joined by a semicolon, so the push ran although the scan had found a token. Rule: the push
+      runs only if the scan exits clean (scan && push).
 
 1. Add an entry to `instincts_learned.json` (create the file as a list if it does not exist):
 
@@ -39,7 +40,7 @@ Take a correction like this one:
        "mode": "fire",
        "trigger": "(?i)(?:scan|secret)[^\\n|&]{0,200};\\s*git\\s+push",
        "gut": "The push runs only if the secret scan exits clean: chain it with &&, never with a semicolon.",
-       "sting": "A diff scan and git push ran in one command joined by ';'; the scan reported 2 hits and the push went ahead.",
+       "sting": "The scan and the push were joined by ';', so the push ran although the scan had found a token.",
        "source": "MISTAKES"
      }
    ]

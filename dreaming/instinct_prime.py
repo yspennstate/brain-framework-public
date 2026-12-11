@@ -708,7 +708,7 @@ def _scar_ref(src):
         if (src and re.match(r"^[A-Za-z0-9_]+$", src)
                 and os.path.isdir(_MEMORY_DIR_FOR_SUPERSESSION)
                 and not os.path.exists(os.path.join(_MEMORY_DIR_FOR_SUPERSESSION, src + ".md"))):
-            return "seed scar %s, not in this memory" % src
+            return "source %s, not in this memory" % src
     except Exception:
         pass
     return "[[%s]]" % src

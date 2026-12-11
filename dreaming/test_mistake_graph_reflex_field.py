@@ -15,13 +15,13 @@ FAILS = []
 
 TEXT = """# Corrections
 
-- 2026-12-09 push not gated on the secret scan: I ran the diff scan and git push in one command joined by a
-  semicolon; the scan reported 2 hits and the push went ahead. Rule: the push runs only if the scan exits clean
-  (scan && push). Reflex: push_only_after_a_clean_scan.
-- 2026-12-09 blocking question while work remained: I asked a question that blocked work while the rebuild could
-  run first. Rule: finish and stage every independent unit before any blocking ask. Reflex: none yet. Source [[x]]
-- 2026-12-08 waited out a cooldown: I idled fifteen minutes for a cooldown that only applied to one client and
-  never checked the other routes. Rule: diagnose what is actually blocked before waiting.
+- 2026-01-15 push went out after a failed secret scan: I ran the diff scan and git push in one command joined
+  by a semicolon, so the push ran although the scan had found a token. Rule: the push runs only if the scan exits
+  clean (scan && push). Reflex: push_only_after_a_clean_scan.
+- 2026-01-16 asked a question that blocked work: I asked a question that blocked work while the build could
+  run first. Rule: finish every independent step before a blocking question. Reflex: none yet. Source [[x]]
+- 2026-01-17 waited out a rate limit: I waited for a rate limit that only applied to one client and
+  never checked the other routes. Rule: find out what is actually blocked before waiting.
 - **2026-08-12 (a bold one)** -> wrong: an old mistake. Lesson: do the check first. Reflex: push_only_after_a_clean_scan.
 """
 
@@ -40,7 +40,7 @@ def main():
     by = {r["header"][:24]: r for r in recs}
     push = next((r for r in recs if r["wrong"].startswith("I ran the diff scan")), None)
     ask = next((r for r in recs if r["wrong"].startswith("I asked a question")), None)
-    wait = next((r for r in recs if r["wrong"].startswith("I idled")), None)
+    wait = next((r for r in recs if r["wrong"].startswith("I waited")), None)
     bold = next((r for r in recs if r["wrong"].startswith("an old mistake")), None)
     check("1 four records parsed", len(recs) == 4, str(sorted(by)))
     check("2 a prose entry naming a compiled reflex in its Reflex field is covered",

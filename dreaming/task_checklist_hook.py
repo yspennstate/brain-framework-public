@@ -57,6 +57,16 @@ def _default_store(home):
 
 _BRAIN_TREE = os.path.join(HOME, "brain-repo", "12_cognitive_architecture", "task_checklist")
 STORE = os.environ.get("TASK_CHECKLIST_HOME") or _default_store(HOME)
+# The same split for commands typed without --store (/checklist, /seen, the lines in CLAUDE.md): a hook running under
+# another HOME leaves the account a pointer to its store, read only when the account has no store of its own.
+POINTER_NAME = "task_checklist_store"
+if not os.environ.get("TASK_CHECKLIST_HOME") and not os.path.isfile(os.path.join(STORE, "state.json")):
+    try:
+        _ptr = io.open(os.path.join(HOME, ".claude", POINTER_NAME), encoding="utf-8").read().strip()
+        if _ptr and os.path.isfile(os.path.join(_ptr, "state.json")):
+            STORE = _ptr
+    except (OSError, ValueError):
+        pass
 LEDGER = os.path.join(STORE, "ledger.jsonl")
 STATE = os.path.join(STORE, "state.json")
 VIEW = os.path.join(STORE, "CHECKLIST.md")
@@ -73,6 +83,8 @@ CLI = "python %s" % os.path.abspath(__file__).replace("\\", "/")
 
 
 def _account_home():
+    if os.environ.get("TASK_CHECKLIST_ACCOUNT_HOME"):      # tests point this at a throwaway folder
+        return os.environ["TASK_CHECKLIST_ACCOUNT_HOME"]
     try:
         import pwd
         return pwd.getpwuid(os.getuid()).pw_dir
@@ -84,6 +96,17 @@ try:
     _acct = _account_home()
     if _acct and os.path.realpath(_default_store(_acct)) != os.path.realpath(STORE):
         CLI += ' --store "%s"' % STORE
+        _pdir = os.path.join(_acct, ".claude")
+        _pfile = os.path.join(_pdir, POINTER_NAME)
+        if (os.path.realpath(_acct) != os.path.realpath(HOME) and os.path.isdir(_pdir)
+                and os.path.isfile(os.path.join(STORE, "state.json"))):
+            try:
+                _cur = io.open(_pfile, encoding="utf-8").read().strip()
+            except OSError:
+                _cur = None
+            if _cur != STORE:
+                io.open(_pfile + ".tmp", "w", encoding="utf-8", newline="\n").write(STORE + "\n")
+                os.replace(_pfile + ".tmp", _pfile)
 except Exception:
     pass
 MIN_ASK_CHARS = 25

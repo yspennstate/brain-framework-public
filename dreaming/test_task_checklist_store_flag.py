@@ -11,7 +11,10 @@ home would use, and --store names the store outright.
     (POSIX only: on Windows HOME is the account profile and the line stays bare)
  S2 the printed command, run with HOME at a second throwaway folder, finds the entry: working, then done
  S3 --store with a folder that holds no entry answers "no entry" and writes nothing into the first store
-Only throwaway folders are touched; the account's own store is never opened.
+ S4 a bare command (no --store) from the account's home finds the entry through the pointer the hook left there
+ S5 an account with a store of its own is not redirected by a pointer: the bare command answers from its own store
+The account's home is a throwaway folder too (TASK_CHECKLIST_ACCOUNT_HOME), so this runs on Windows as well;
+the real account's store and home are never opened.
 """
 import json
 import os
@@ -32,23 +35,27 @@ def check(name, ok, detail=""):
         FAILS.append(name)
 
 
+ACCT = None
+
+
 def run(home, args, stdin=None):
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(("TASK_CHECKLIST", "CODEX_", "CLAUDE_", "AGENT_MESH"))}
-    env.update(HOME=home, USERPROFILE=home, PYTHONIOENCODING="utf-8")
+    env.update(HOME=home, USERPROFILE=home, PYTHONIOENCODING="utf-8", TASK_CHECKLIST_ACCOUNT_HOME=ACCT)
     p = subprocess.run([sys.executable, "-I", HOOK] + args, input=stdin, capture_output=True, text=True,
                        encoding="utf-8", env=env, cwd=home, timeout=120)
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
 def main():
-    if os.name == "nt":
-        print("SKIP - on Windows HOME is the account profile, so the hook never needs --store")
-        return 0
+    global ACCT
     gen = tempfile.mkdtemp(prefix="tc_gen_")
     other = tempfile.mkdtemp(prefix="tc_shell_")
     empty = tempfile.mkdtemp(prefix="tc_empty_")
+    ACCT = tempfile.mkdtemp(prefix="tc_acct_")
+    own = tempfile.mkdtemp(prefix="tc_own_")
     try:
+        os.makedirs(os.path.join(ACCT, ".claude"))
         os.makedirs(os.path.join(gen, "brain-repo", "12_cognitive_architecture"))
         store = os.path.join(gen, "brain-repo", "12_cognitive_architecture", "task_checklist")
         payload = json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "11111111-2222-3333-4444-555555555555",
@@ -79,10 +86,27 @@ def main():
         rc3, o3 = run(other, ["--store", os.path.join(empty, "tc"), "working", tid, "wrong store"])
         check("S3 --store at an empty folder answers no entry and leaves the first store alone",
               "no entry" in o3.lower() and open(st_p, encoding="utf-8").read() == before, o3[:300])
+        ptr = os.path.join(ACCT, ".claude", "task_checklist_store")
+        rc4, o4 = run(ACCT, ["note", tid, "noted from the account shell"])
+        view = open(os.path.join(store, "CHECKLIST.md"), encoding="utf-8").read()
+        check("S4 a bare command from the account's home reaches the store through the pointer",
+              os.path.isfile(ptr) and rc4 == 0 and "no entry" not in o4.lower()
+              and "noted from the account shell" in open(st_p, encoding="utf-8").read(), o4[:300])
+        before = open(st_p, encoding="utf-8").read()
+        saved = ACCT
+        ACCT = own
+        run(own, ["--hook", "--runtime", "claude"], payload.replace(gen, own))
+        os.makedirs(os.path.join(own, ".claude"), exist_ok=True)
+        shutil.copy(ptr, os.path.join(own, ".claude", "task_checklist_store"))
+        rc5, o5 = run(own, ["working", tid, "should not reach the generation store"])
+        ACCT = saved
+        check("S5 an account with its own store ignores the pointer",
+              os.path.isfile(os.path.join(own, ".claude", "task_checklist", "state.json"))
+              and open(st_p, encoding="utf-8").read() == before, o5[:300])
     finally:
-        for d in (gen, other, empty):
+        for d in (gen, other, empty, ACCT, own):
             shutil.rmtree(d, ignore_errors=True)
-    print("FAIL" if FAILS else "PASS", "- 3 controls, %d failed" % len(FAILS))
+    print("FAIL" if FAILS else "PASS", "- 5 controls, %d failed" % len(FAILS))
     return 1 if FAILS else 0
 
 

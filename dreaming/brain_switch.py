@@ -154,14 +154,46 @@ _REMINDER = (
 )
 
 
+# A background task's completion reaches UserPromptSubmit as a prompt of its own, carrying the
+# task's output. That output can quote a command file (a "[[brain:off]]" line) or a typed command,
+# and acting on it once wrote ALL.flag and disconnected every session. Only words the user typed,
+# or a slash command the harness expanded, may flip the switch.
+_RELAYED = ("<task-notification",)
+
+
+def _relayed(low):
+    return low.startswith(_RELAYED) or any(r + ">" in low for r in _RELAYED)
+
+
 def _leading(low, tokens):
+    """The command the prompt opens with, or None. A [[...]] token (a slash command's expanded
+    file) counts only on a line of its own; a typed command only at the start of the prompt."""
+    if _relayed(low):
+        return None
+    lines = [ln.strip() for ln in low.splitlines()]
     for t in tokens:
         if t.startswith("[["):
-            if t in low:
-                return True
+            if t in lines:
+                return t
         elif low == t or low.startswith(t + " ") or low.startswith(t + "\n"):
-            return True
-    return False
+            return t
+    return None
+
+
+_GLOBAL_WORDS = ("global", "everywhere", "all sessions", "all session")
+
+
+def _global_scope(low, token):
+    """True when the words given with the command ask for every session: right after a typed
+    command ("/brain off global"), or as the arguments of an expanded slash command."""
+    if token.startswith("[["):
+        args = ""
+        if "<command-args>" in low:
+            args = low.split("<command-args>", 1)[1].split("</command-args>", 1)[0]
+        rest = args.strip()
+    else:
+        rest = low[len(token):].strip()
+    return rest.startswith(_GLOBAL_WORDS)
 
 
 def _hook():
@@ -176,8 +208,9 @@ def _hook():
     prompt = (data.get("prompt") or "").strip()
     low = prompt.lower()
     session_id = data.get("session_id") or ""
-    if _leading(low, DISCONNECT):
-        is_global = ("global" in low or "all session" in low or "everywhere" in low)
+    off = _leading(low, DISCONNECT)
+    if off:
+        is_global = _global_scope(low, off)
         set_offline(session_id, scope="global" if is_global else "session", note=prompt)
         _emit(_ON_MSG % ("machine (every session)" if is_global else "session"))
         return

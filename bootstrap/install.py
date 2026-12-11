@@ -347,6 +347,17 @@ def merge_hooks(settings_path, generated, apply_):
         w = (h.get("command") or "") + " " + (h.get("commandWindows") or "")
         return "ENABLED" in w or "error_graph_gate.py" in w or "error_graph_hook.py" in w
 
+    def script_id(h):
+        """(folder, file) of the first .py file the handler runs, or None for an inline -c line."""
+        m = re.search(r"""([^\s"']+\.py)(?=["'\s]|$)""", h.get("commandWindows") or h.get("command") or "")
+        if not m:
+            return None
+        p = m.group(1).replace(chr(92), "/")
+        folder, name = p.rsplit("/", 1) if "/" in p else ("", p)
+        return (folder.lower(), name.lower()) if folder else None
+
+    gen_keys = {ev: {key(h) for g in gs for h in g.get("hooks", [])} for ev, gs in generated.get("hooks", {}).items()}
+    renamed = set()
     added = 0
     swapped = 0
     retired = 0
@@ -381,6 +392,24 @@ def merge_hooks(settings_path, generated, apply_):
             # Only the handlers that are missing are added, into the group with the same matcher. Appending the
             # whole group (11 Dec) wired every unchanged handler in it a second time whenever one line changed.
             missing = [h for h in g.get("hooks", []) if key(h) not in present]
+            # A handler whose command line changed between versions (a flag added, a script moved behind a gate) is
+            # the same hook: the line that runs the same script from the same folder, and that the new template no
+            # longer has, is rewritten in place instead of staying beside the new one. A hook of the user's own, in
+            # another folder or on a script the template does not wire, is left alone.
+            for h in list(missing):
+                sid = script_id(h)
+                if not sid:
+                    continue
+                old = next((o for gg in mine for o in gg.get("hooks", [])
+                            if key(o) not in gen_keys[event] and id(o) not in renamed and script_id(o) == sid), None)
+                if old is None:
+                    continue
+                old.clear()
+                old.update(json.loads(json.dumps(h)))
+                renamed.add(id(old))
+                present[key(old)] = old
+                missing.remove(h)
+                swapped += 1
             if not missing:
                 continue
             home_group = next((x for x in mine if x.get("matcher") == g.get("matcher") and "hooks" in x), None)

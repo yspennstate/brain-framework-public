@@ -9,6 +9,8 @@
  U5 a fresh file gets every generated group
  U6 the same on a POSIX install, where the old line names the graph only by ERROR_GRAPH_MODE (hex path, no
     commandWindows)
+ U7 a hook whose command line changed (a new flag) is rewritten in place, not wired twice
+ U8 a hook of the user's own on a script of the same name in another folder is kept
 Only a temporary folder is written.
 """
 import importlib.util
@@ -83,9 +85,17 @@ def main():
         s = scripts(json.load(open(r)), "Stop")
         check("U6 a POSIX install's old graph line is replaced, not kept beside the new one",
               len(s) == 2 and sum("ENABLED" in x for x in s) == 1 and sum("ERROR_GRAPH_MODE" in x for x in s) == 1, str(s))
+        u = os.path.join(tmp, "flag.json")
+        json.dump({"hooks": {"Stop": [{"hooks": [h("py -B /h/.claude/dreaming/stop.py --old"),
+                                                 h("py -B /h/mine/stop.py")]}]}}, open(u, "w"))
+        inst.merge_hooks(u, {"hooks": {"Stop": [{"hooks": [h("py -B /h/.claude/dreaming/stop.py --new")]}]}}, True)
+        s = scripts(json.load(open(u)), "Stop")
+        check("U7 a changed command line is rewritten in place", s.count("py -B /h/.claude/dreaming/stop.py --new") == 1
+              and not any("--old" in x for x in s), str(s))
+        check("U8 the user's own hook in another folder is kept", "py -B /h/mine/stop.py" in s and len(s) == 2, str(s))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    print("FAIL" if FAILS else "PASS", "- 6 controls, %d failed" % len(FAILS))
+    print("FAIL" if FAILS else "PASS", "- 8 controls, %d failed" % len(FAILS))
     return 1 if FAILS else 0
 
 

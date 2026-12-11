@@ -26,9 +26,11 @@ import os, io, sys, json, re, time, py_compile
 HERE = os.path.dirname(os.path.abspath(__file__))
 MEMDIR = os.path.expanduser("~/.claude/projects/{{BRAIN_SLUG}}/memory")
 SETTINGS = os.path.expanduser(r"~/.claude/settings.json")
-CODEX_HOOKS = os.path.expanduser(r"~/.codex/hooks.json")
-CODEX_CONFIG = os.path.expanduser(r"~/.codex/config.toml")
-CODEX_SESSIONS = os.path.expanduser(r"~/.codex/sessions")
+# Codex reads CODEX_HOME when it is set, so this check does too.
+CODEX_DIR = os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
+CODEX_HOOKS = os.path.join(CODEX_DIR, "hooks.json")
+CODEX_CONFIG = os.path.join(CODEX_DIR, "config.toml")
+CODEX_SESSIONS = os.path.join(CODEX_DIR, "sessions")
 
 
 def _codex_sessions_in_window(window_s, root=None):
@@ -515,17 +517,25 @@ def main():
     except FileNotFoundError as _exc:
         # 2026-10-29 (Mac): a machine with Codex but no ~/.codex/hooks.json printed only "FileNotFoundError"; name
         # the missing file, since that means Codex sessions there run without any brain hook.
-        _codex_bad.append("Codex hooks not installed: %s missing, Codex sessions here run with no brain hooks"
-                          % (getattr(_exc, "filename", None) or CODEX_HOOKS))
+        # No Codex folder at all under this HOME is not a missing install: a dream run with HOME set to a
+        # generation home has none (11 Dec, a public install's dream printed "Codex hooks not installed" while
+        # the real ~/.codex/hooks.json was in place). A Codex folder without hooks.json still fails.
+        if not os.path.isdir(CODEX_DIR):
+            _codex_note = "not applicable - no %s under this HOME (set CODEX_HOME to check another)" % CODEX_DIR
+        else:
+            _codex_bad.append("Codex hooks not installed: %s missing, Codex sessions here run with no brain hooks"
+                              % (getattr(_exc, "filename", None) or CODEX_HOOKS))
     except Exception as _exc:
         _codex_bad.append("Codex warning contract audit failed: %s" % type(_exc).__name__)
     print("\nCODEX STATIC WARNING CONTRACT + SHADOW HOST TELEMETRY:")
-    if _codex_note:
+    if _codex_note.startswith("not applicable"):
+        print("  " + _codex_note)
+    elif _codex_note:
         print("  telemetry - " + _codex_note)
     if _codex_bad:
         for _problem in _codex_bad:
             print("  " + _problem)
-    else:
+    elif not _codex_note.startswith("not applicable"):
         print("  ok - static contract, wrapper selftests, trust records, and telemetry present")
 
     # 2. DATA-FLOW (growth since last run)

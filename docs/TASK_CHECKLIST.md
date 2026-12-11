@@ -61,9 +61,10 @@ The store is `~/brain-repo/12_cognitive_architecture/task_checklist/` when that 
 The choice follows `HOME`, so a brain whose hooks run with `HOME` set to a separate folder keeps its store there,
 while an agent's shell has the account's home and would find a different store ("no entry" for an id the hook has
 just registered). In that case the hook prints its commands with `--store "<its store>"`; copy them as printed.
-For commands typed without it (`/checklist`, `/seen`, the lines in CLAUDE.md) the hook also writes the store's path
-to `~/.claude/task_checklist_store` in the account's home, and a command that finds no store of its own under
-its home uses that one. An account that has its own store is never redirected.
+For commands typed without it (`/checklist`, `/seen`, the lines in CLAUDE.md), each hook run from the second prompt on
+also writes the store's path to `~/.claude/task_checklist_store` in the account's home, and a command that finds no
+store of its own under its home uses that one. An account that has its own store is never redirected, and nothing
+is written for a store under the temp folder.
 It holds three files:
 
 - `ledger.jsonl`, an append-only record of every change, one JSON line each;

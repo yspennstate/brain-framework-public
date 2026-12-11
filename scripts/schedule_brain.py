@@ -51,7 +51,13 @@ WINDOWS_XML = {
     "graph-fast": "BrainGraphFast5m.xml",
     "graph-capture": "BrainGraphCapture1h.xml",
     "graph-build": "BrainGraphBuild6h.xml",
+    "bm25-refresh": "BrainBM25Refresh15m.xml",
 }
+# hidden launchers the Windows tasks call: shipped name -> where it goes under the brain home, and which jobs need it
+WINDOWS_VBS = [
+    ("run_graph.vbs", ("brain_graph", "bin"), ("graph-fast", "graph-capture", "graph-build")),
+    ("run_bm25.vbs", ("dreaming",), ("bm25-refresh",)),
+]
 LABEL = "local.brain."
 SOURCE = "schedule_brain.py"  # written into each Windows task it creates; --remove deletes only tasks carrying it
 
@@ -84,6 +90,10 @@ def windows_xml_marked(src):
     raw = open(src, "rb").read()
     t = raw.decode("utf-16") if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else raw.decode("utf-8-sig")
     t = re.sub(r'encoding="[^"]*"', 'encoding="UTF-16"', t, count=1)
+    # the task runs as the person installing it: schtasks refuses a definition whose UserId is the placeholder
+    user = os.environ.get("USERNAME") or os.environ.get("USER") or ""
+    domain = os.environ.get("USERDOMAIN") or ""
+    t = t.replace("{{USER}}", ("%s\\%s" % (domain, user)) if domain and user else user)
     if "<Source>" in t:
         t = re.sub(r"<Source>.*?</Source>", "<Source>%s</Source>" % SOURCE, t, count=1, flags=re.S)
     else:
@@ -273,13 +283,25 @@ def main():
     elif a.os == "Windows":
         here = os.path.dirname(os.path.abspath(__file__))
         xmldir = os.path.join(os.path.dirname(here), "docs", "brain_for_all", "windows_tasks")
-        vbs_src = os.path.join(xmldir, "run_graph.vbs")
-        vbs_dst = os.path.join(brain_home(home), "brain_graph", "bin", "run_graph.vbs")
-        if any(j[0].startswith("graph-") for j in jobs) and not os.path.exists(vbs_dst):
-            print("  run_graph.vbs -> %s" % vbs_dst)
+        # the launchers name pythonw by path; write the one beside --python (no console), else --python itself
+        pyw = os.path.join(os.path.dirname(os.path.abspath(a.python)), "pythonw.exe")
+        if not os.path.exists(pyw):
+            pyw = os.path.abspath(a.python)
+        for vbs, sub, needed_by in WINDOWS_VBS:
+            vbs_src = os.path.join(xmldir, vbs)
+            vbs_dst = os.path.join(brain_home(home), *(sub + (vbs,)))
+            if a.remove or not any(j[0] in needed_by for j in jobs) or os.path.exists(vbs_dst):
+                continue
+            print("  %s -> %s (pythonw %s)" % (vbs, vbs_dst, pyw))
             if a.apply and os.path.exists(vbs_src):
+                import re
+                with open(vbs_src, encoding="utf-8", newline="") as fh:  # keep the CRLF line ends
+                    text = fh.read()
+                text = re.sub(r'^pyw = "[^"\r\n]*"', lambda m: 'pyw = "%s"' % pyw.replace('"', ""), text,
+                              count=1, flags=re.M)
                 os.makedirs(os.path.dirname(vbs_dst), exist_ok=True)
-                shutil.copyfile(vbs_src, vbs_dst)
+                with open(vbs_dst, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(text)
         for job in jobs:
             name = job[0]
             xml = WINDOWS_XML.get(name)

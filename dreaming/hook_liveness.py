@@ -99,7 +99,9 @@ STAMPS = {
     ".ern_fired.json": ("error_monitor.py", "positive-only (a felt error)"),
     ".danger_fired.json": ("danger_mode.py", "positive-only (danger tier)"),
     ".fonk_fired.json": ("fok_probe.py", "positive-only (feeling-of-not-knowing)"),
-    ".sourced_fired.json": ("sourced_memory.py", "on a memory write"),
+    # stamps only when a Claude Write/Edit puts an unsourced figure into a memory: a brain whose memories are
+    # written by Codex or by scripts never stamps it (seen 10 Dec on a public install: "last stamp MISSING")
+    ".sourced_fired.json": ("sourced_memory.py", "positive-only (an unsourced figure in a memory write)"),
     ".reality_blocked.json": ("reality_monitor.py", "positive-only (a block)"),
 }
 

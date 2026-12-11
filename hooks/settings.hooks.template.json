@@ -117,6 +117,19 @@
             "timeout": 20
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "-s",
+              "{{DREAMING}}/loop_keeper.py"
+            ],
+            "timeout": 30
+          }
+        ]
       }
     ],
     "Stop": [
@@ -138,6 +151,19 @@
             "args": [
               "-s",
               "{{DREAMING}}/keep_working_after_compact.py"
+            ],
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "-s",
+              "{{DREAMING}}/loop_keeper.py"
             ],
             "timeout": 30
           }

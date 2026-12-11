@@ -232,6 +232,19 @@
             "timeout": 60
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "-s",
+              "{{DREAMING}}/loop_keeper.py"
+            ],
+            "timeout": 30
+          }
+        ]
       }
     ],
     "Stop": [
@@ -377,6 +390,19 @@
               "claude"
             ],
             "timeout": 60
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "-s",
+              "{{DREAMING}}/loop_keeper.py"
+            ],
+            "timeout": 30
           }
         ]
       }

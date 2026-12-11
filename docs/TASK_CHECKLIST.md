@@ -57,7 +57,11 @@ each agent to close its entry and name it in its final report; the template in `
 ## Storage
 
 The store is `~/brain-repo/12_cognitive_architecture/task_checklist/` when that brain tree exists, otherwise
-`~/.claude/task_checklist/`; `TASK_CHECKLIST_HOME` overrides both. It holds three files:
+`~/.claude/task_checklist/`; `TASK_CHECKLIST_HOME` overrides both, and so does `--store DIR` on the command line.
+The choice follows `HOME`, so a brain whose hooks run with `HOME` set to a separate folder keeps its store there,
+while an agent's shell has the account's home and would find a different store ("no entry" for an id the hook has
+just registered). In that case the hook prints its commands with `--store "<its store>"`; copy them as printed.
+It holds three files:
 
 - `ledger.jsonl`, an append-only record of every change, one JSON line each;
 - `state.json`, rebuilt from the ledger if it is ever damaged;

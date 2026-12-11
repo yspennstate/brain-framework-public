@@ -35,7 +35,7 @@ is in `docs/EXERCISING.md`.
 | Part | Files | Checked by |
 |---|---|---|
 | Resident memory-recall server | `dreaming/brain_recall_server.py`, `brain_recall_client.py`, `check_brain_recall_health.py` | `dreaming/test_brain_recall_liveness.py` |
-| Resident math-recall server, client and keeper | `dreaming/recall_server.py`, `recall_client.py`, `recall_protocol.py`, `recall_keeper.py`, `server_safety.py` | `dreaming/test_recall_server_catch_up.py`, `test_recall_server_read_doc_memo.py`, `test_recall_server_timing.py`, `test_recall_server_prewarm.py`, `test_recall_keeper_dry.py`, `test_recall_client_retry.py`, `test_brain_recall_client_wait.py`; `test_recall_server_lock_posix.py`, `test_math_recall_server_posix.py` (Linux or macOS) |
+| Resident math-recall server, client and keeper | `dreaming/recall_server.py`, `recall_client.py`, `recall_protocol.py`, `recall_keeper.py`, `server_safety.py` | `dreaming/test_recall_server_read_doc_memo.py`, `test_recall_client_retry.py`; `test_recall_server_lock_posix.py`, `test_math_recall_server_posix.py` (Linux or macOS) |
 | Fast path over a cached store state | `dreaming/fastrecall.py`, `fastrecall_delta.py`, `math_recall_prebuild.py` | `dreaming/test_fastrecall_rebuilt_store.py` |
 | The levers measured, kept and dropped | `docs/RECALL_LEVERS.md` | |
 

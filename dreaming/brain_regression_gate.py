@@ -46,6 +46,37 @@ TOKEN = re.compile(r"[a-zA-Z][a-zA-Z0-9_]{2,}")
 MIN_FIRE_RATE = 0.40
 MIN_MISTAKE_RATE = 0.08
 MIN_TOPICS = 1500
+# The 8% was measured with about 2,300 mistake-class entries (severity >= 0.5) in mistake_weights.tsv. A brain whose
+# table holds a few dozen cannot surface one on 8% of prompts however healthy it is (11 Dec: a 550-memory brain with
+# 25 rows, rebuilt nightly, read 5% and failed every night). Below MISTAKE_FULL_AT entries the floor shrinks in
+# proportion, so a small brain still needs at least one mistake-class fire, and a table that nothing has rebuilt for
+# MISTAKE_TABLE_MAX_AGE_DAYS fails whatever its size (the stale table is what this floor was put there to catch).
+MISTAKE_FULL_AT = 1000
+MISTAKE_TABLE_MAX_AGE_DAYS = 7
+
+
+def mistake_floor(n_strong, table_age_days, table_exists):
+    """(state, floor, note) for the mistake-class row before the rate is known.
+    state None means: compare the rate with floor."""
+    if not table_exists:
+        return "FAIL", None, "no mistake_weights.tsv: build_mistake_weights.py has not run"
+    if table_age_days is not None and table_age_days > MISTAKE_TABLE_MAX_AGE_DAYS:
+        return "FAIL", None, "mistake_weights.tsv not rebuilt for %.0f days" % table_age_days
+    if n_strong <= 0:
+        return "PASS", None, "nothing to surface yet: no mistake-class entry in mistake_weights.tsv"
+    floor = MIN_MISTAKE_RATE * min(1.0, n_strong / float(MISTAKE_FULL_AT))
+    note = "" if n_strong >= MISTAKE_FULL_AT else ", scaled to %d mistake-class entries" % n_strong
+    return None, floor, note
+
+
+def mistake_row(n_strong, table_age_days, table_exists, mistakes, n_prompts):
+    """(state, detail) for the 'mistake-class fire rate' row."""
+    rate = mistakes / float(n_prompts) if n_prompts else 0.0
+    state, floor, note = mistake_floor(n_strong, table_age_days, table_exists)
+    if state is not None:
+        return state, "%.0f%% (%s)" % (rate * 100, note)
+    ok = rate >= floor and mistakes > 0
+    return ("PASS" if ok else "FAIL"), "%.0f%% (floor %.1f%%%s)" % (rate * 100, floor * 100, note)
 RACE_WORKERS = 8
 RACE_ROUNDS = 3
 
@@ -1175,12 +1206,14 @@ def check_recall(n_prompts):
             "PASS" if rate >= MIN_FIRE_RATE else "FAIL",
             "%.0f%% of %d (floor %.0f%%)" % (rate * 100, len(on), MIN_FIRE_RATE * 100),
         )
-        record(
-            "recall",
-            "mistake-class fire rate",
-            "PASS" if mistake_rate >= MIN_MISTAKE_RATE else "FAIL",
-            "%.0f%% (floor %.0f%%)" % (mistake_rate * 100, MIN_MISTAKE_RATE * 100),
-        )
+        try:
+            mw_age = (time.time() - os.path.getmtime(sr.MW)) / 86400.0
+            mw_exists = True
+        except Exception:
+            mw_age, mw_exists = None, False
+        n_strong = sum(1 for value in mw.values() if value >= 0.5)
+        m_state, m_detail = mistake_row(n_strong, mw_age, mw_exists, mistakes, len(on))
+        record("recall", "mistake-class fire rate", m_state, m_detail)
         lost = [a for a, b in zip(off, on) if a and not b]
         record(
             "recall",

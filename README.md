@@ -132,6 +132,17 @@ lexical and graph lanes and the wake check reports the embeddings as missing. An
 step, or a traceback in the dream log under
 `~/.claude/dreaming/logs/`, is a real fault. (Measured on a fresh macOS install, 18 November 2026.)
 
+`python ~/.claude/dreaming/hook_liveness.py` on a fresh install has two lines worth knowing. "Codex
+hooks not installed" means the installer ran without `--merge-codex`; Codex wiring is opt-in, and the
+generated file waits in `bootstrap/hooks.codex.generated.json` until it is merged. "dispatcher allowlist
+STALE - missing" means every hook still runs as its own process. That is the safe default, not a fault:
+a hook moves into the dispatcher's process only after `python -X utf8 ~/.claude/dreaming/hook_dispatch_control.py`
+has run it both ways and found the same exit code and output, and a passing run writes
+`hook_dispatch_allow.json`. Run it once the install is settled, and again after editing a hook; a hook
+changed since the last run drops back to its own process until then. Scheduling the dream and the graph
+jobs is separate: `scripts/schedule_brain.py` prints the plan, `--apply` writes the job files and `--apply --load` also starts them (see
+`docs/MACOS_INSTALL.md` and `docs/LINKING.md`). (Checked on a fresh Windows install, 11 December 2026.)
+
 ## The math brain
 
 The mathematical store that runs on this framework is published separately at

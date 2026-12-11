@@ -290,11 +290,20 @@ def main():
         for vbs, sub, needed_by in WINDOWS_VBS:
             vbs_src = os.path.join(xmldir, vbs)
             vbs_dst = os.path.join(brain_home(home), *(sub + (vbs,)))
-            if a.remove or not any(j[0] in needed_by for j in jobs) or os.path.exists(vbs_dst):
+            if a.remove or not any(j[0] in needed_by for j in jobs):
                 continue
+            import re
+            if os.path.exists(vbs_dst):
+                # An existing launcher is kept, unless the pythonw it names by full path is gone (an older
+                # install wrote one machine's path, and its task then fails every run without a window).
+                with open(vbs_dst, encoding="utf-8", newline="") as fh:
+                    old = re.search(r'^pyw = "([^"\r\n]*)"', fh.read(), flags=re.M)
+                if not old or not os.path.isabs(old.group(1)) or os.path.exists(old.group(1)):
+                    continue
+                print("  %s names a missing %s; rewriting its pythonw line" % (vbs_dst, old.group(1)))
+                vbs_src = vbs_dst
             print("  %s -> %s (pythonw %s)" % (vbs, vbs_dst, pyw))
             if a.apply and os.path.exists(vbs_src):
-                import re
                 with open(vbs_src, encoding="utf-8", newline="") as fh:  # keep the CRLF line ends
                     text = fh.read()
                 text = re.sub(r'^pyw = "[^"\r\n]*"', lambda m: 'pyw = "%s"' % pyw.replace('"', ""), text,

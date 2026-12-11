@@ -53,6 +53,54 @@ WINDOWS_XML = {
     "graph-build": "BrainGraphBuild6h.xml",
 }
 LABEL = "local.brain."
+SOURCE = "schedule_brain.py"  # written into each Windows task it creates; --remove deletes only tasks carrying it
+
+
+def existing_launchd(agents, job):
+    """Another LaunchAgent that already runs this job's script with its arguments (any path), or None."""
+    import plistlib
+    script = job[1].rsplit("/", 1)[-1]
+    try:
+        names = sorted(os.listdir(agents))
+    except OSError:
+        return None
+    for n in names:
+        if not n.endswith(".plist") or n.startswith(LABEL):
+            continue
+        try:
+            with open(os.path.join(agents, n), "rb") as fh:
+                argv = [str(x) for x in plistlib.load(fh).get("ProgramArguments", [])]
+        except Exception:
+            continue
+        for i, a in enumerate(argv):
+            if os.path.basename(a) == script and argv[i + 1:i + 1 + len(job[2])] == job[2]:
+                return n
+    return None
+
+
+def windows_xml_marked(src):
+    """The shipped task definition with SOURCE in its RegistrationInfo, as UTF-16 text for schtasks."""
+    import re
+    raw = open(src, "rb").read()
+    t = raw.decode("utf-16") if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else raw.decode("utf-8-sig")
+    t = re.sub(r'encoding="[^"]*"', 'encoding="UTF-16"', t, count=1)
+    if "<Source>" in t:
+        t = re.sub(r"<Source>.*?</Source>", "<Source>%s</Source>" % SOURCE, t, count=1, flags=re.S)
+    else:
+        t = t.replace("<RegistrationInfo>", "<RegistrationInfo>\n    <Source>%s</Source>" % SOURCE, 1)
+    return t
+
+
+def windows_task_is_ours(task):
+    p = subprocess.run(["schtasks", "/Query", "/TN", task, "/XML"], capture_output=True)
+    if p.returncode != 0:
+        return None  # no such task
+    out = p.stdout
+    try:
+        text = out.decode("utf-16") if out[:2] in (b"\xff\xfe", b"\xfe\xff") else out.decode("utf-8", "replace")
+    except Exception:
+        text = out.decode("latin-1")
+    return ("<Source>%s</Source>" % SOURCE) in text
 
 
 def brain_home(home):
@@ -183,6 +231,10 @@ def main():
                 if write and os.path.exists(dest):
                     os.remove(dest)
                 continue
+            other = existing_launchd(agents, job)
+            if other:
+                print("     skipped: %s already runs this job" % other)
+                continue
             body = plist(label, argv, os.path.dirname(path), os.path.join(logdir, name + ".log"), kind, value)
             if write:
                 os.makedirs(agents, exist_ok=True)
@@ -233,7 +285,13 @@ def main():
             xml = WINDOWS_XML.get(name)
             task = os.path.splitext(xml)[0] if xml else "Brain" + name.replace("-", "")
             if a.remove:
-                rc |= run(["schtasks", "/Delete", "/TN", task, "/F"], a.load)
+                ours = windows_task_is_ours(task)
+                if ours is None:
+                    print("  %s: no task %s" % (name, task))
+                elif not ours:
+                    print("  %s: task %s was not made by this script; left as it is" % (name, task))
+                else:
+                    rc |= run(["schtasks", "/Delete", "/TN", task, "/F"], a.load)
                 continue
             if not xml:
                 argv, path = job_cmd(a.python, home, job)
@@ -244,17 +302,22 @@ def main():
             src = os.path.join(xmldir, xml)
             exists = subprocess.run(["schtasks", "/Query", "/TN", task], capture_output=True).returncode == 0
             if exists:
-                print("  %s: task %s already exists; left as it is (--remove first to replace it)" % (name, task))
+                print("  %s: task %s already exists; left as it is" % (name, task))
                 continue
+            marked = os.path.join(logdir, task + ".xml")
             print("  %s -> task %s from %s" % (name, task, src))
-            rc |= run(["schtasks", "/Create", "/TN", task, "/XML", src], a.load and a.apply)
+            if a.apply:
+                os.makedirs(logdir, exist_ok=True)
+                with open(marked, "w", encoding="utf-16") as fh:
+                    fh.write(windows_xml_marked(src))
+            rc |= run(["schtasks", "/Create", "/TN", task, "/XML", marked], a.load and a.apply)
     else:
         sys.exit("no scheduler support for %s; run the jobs above with your own scheduler" % a.os)
 
     if not write:
         print("plan only: nothing was written. --apply writes the files, --apply --load also starts them.")
     elif a.remove:
-        print("job files removed%s." % ("" if a.load else "; add --load to also stop jobs that are running"))
+        print("removed what this script had made%s." % ("" if a.load else "; add --load to also stop running jobs"))
     elif not a.load:
         print("files written; nothing started. Read them, then run the commands above or add --load.")
     if missing:

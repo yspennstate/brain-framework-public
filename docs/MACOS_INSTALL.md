@@ -60,6 +60,12 @@ their launchd agents after the installer (docs/LINKING.md says what each one fee
 "$BRAIN_PY" scripts/schedule_brain.py --remove --load  # stops and removes them
 ```
 
+The job files name the interpreter that ran `schedule_brain.py`, so run it with `$BRAIN_PY`, and give that
+interpreter numpy (`"$BRAIN_PY" -m pip install --user numpy`): the graph build stops at its first import
+without it, every night, and nothing else says so. To check the jobs before loading them, run the
+`ProgramArguments` of each written `.plist` once by hand; on a new brain they all exit 0 except the dream,
+which exits 2 for the reasons in the README.
+
 Back up `~/.claude` before applying if you already have one: applying copies files over what is
 there, it does not merge a customised install. Then:
 

@@ -53,10 +53,38 @@ class MEMSTAT(ctypes.Structure):
 
 
 def commit_free_gb():
-    m = MEMSTAT()
-    m.dwLength = ctypes.sizeof(MEMSTAT)
-    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
-    return m.ullAvailPageFile / 1e9
+    """Memory the build may still take, in GB. Windows: commit headroom. Elsewhere: available RAM plus free swap
+    (psutil when it is installed, else /proc/meminfo on Linux, else vm_stat on macOS). A machine where none of
+    these can be read is not refused: an unreadable gauge is not a full machine."""
+    if os.name == "nt":
+        m = MEMSTAT()
+        m.dwLength = ctypes.sizeof(MEMSTAT)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+        return m.ullAvailPageFile / 1e9
+    try:
+        import psutil
+        return (psutil.virtual_memory().available + psutil.swap_memory().free) / 1e9
+    except Exception:
+        pass
+    try:
+        kb = {}
+        with open("/proc/meminfo") as f:
+            for line in f:
+                k, _, v = line.partition(":")
+                kb[k.strip()] = int(v.split()[0])
+        return (kb["MemAvailable"] + kb.get("SwapFree", 0)) * 1024 / 1e9
+    except Exception:
+        pass
+    try:
+        import re as _re
+        import subprocess as _sp
+        out = _sp.run(["/usr/bin/vm_stat"], capture_output=True, text=True, timeout=10).stdout
+        page = int(_re.search(r"page size of (\d+) bytes", out).group(1))
+        pages = sum(int(_re.search(r"Pages %s:\s+(\d+)" % k, out).group(1))
+                    for k in ("free", "inactive", "speculative"))
+        return pages * page / 1e9
+    except Exception:
+        return float("inf")
 
 
 def polite():

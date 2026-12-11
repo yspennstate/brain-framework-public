@@ -159,7 +159,8 @@ operand rather than by a substring that could catch an unrelated process.
   open without it.
 - **PostToolUse** learns from what happened: the error monitor on shell calls, coactivation logging on
   reads and on shell calls (agents reach memories through the shell more often than through the Read tool: of 30 sessions
-  measured in December 2026, 26 ran `cat`, `grep`, `head` or `sed` on memory files and 16 used Read on them),
+  measured in December 2026, 20 read a memory file with a shell command such as `cat`, `grep` or `sed`, and
+  16 opened one with Read),
   spread recall on reads, the shell-script guard on edits, and read-time recognition
   (`recognize_on_read.py`). Recognition scores the first 4,000 characters of a tool's output against the
   memories with BM25 and, when one memory stands clearly above the rest, names it: "what you just read

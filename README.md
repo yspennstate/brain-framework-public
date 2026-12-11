@@ -120,20 +120,20 @@ watch", and `--status` reports no readable report. That is the expected state of
 not a broken install; everything else, recall and the dream included, works without it.
 (Checked on a fresh macOS install, 18 November 2026.)
 
-The first dreams on a new brain end with "dream cycle complete with 7 failed step(s)" and exit 2.
-That is expected too. Three of the steps measure history the brain does not have yet: the mistake
-graph watch needs recorded corrections, the keyword topic nodes need enough memories for a node
-to clear its membership bounds, and the regression gate fails its judge-agenda check and leaves
-three checks incomplete until reflexes have fired and been judged. The two embedding steps fail
-because no embedding generation exists yet: building one needs `sentence-transformers`, and the
-coverage check stays failed until a generation has been published through
-`dreaming/publish_memory_embeddings.py`, a step the macOS dream defers. Until then recall keeps its
-lexical and graph lanes and the wake check reports the embeddings as missing. The last two fail until
-agent sessions have run on the brain: the prompt-archive union finds no prompt ledger, and the retrieval
-trace rebuild finds no transcripts. Any other failed
-step, or a traceback in the dream log under
-`~/.claude/dreaming/logs/`, is a real fault. (Measured on fresh macOS installs, 18 November and
-11 December 2026.)
+The first dreams on a new brain end with "dream cycle complete with N failed step(s)" and exit 2, with N
+between 3 and 7. That is expected too. Three steps always fail at first because they measure history
+the brain does not have yet: the mistake graph watch needs recorded corrections, the keyword topic
+nodes need enough memories for a node to clear its membership bounds, and the regression gate fails
+its judge-agenda check and leaves three checks incomplete until reflexes have fired and been judged.
+The two embedding steps fail when the interpreter lacks numpy or `sentence-transformers`; until an
+embedding generation exists recall keeps its lexical and graph lanes and the wake check reports the
+embeddings as missing. With both installed the dream builds and publishes the first generation
+itself, downloading the `BAAI/bge-small-en-v1.5` model from Hugging Face on that first run. Two more
+fail only on a brain no agent session has used yet: the prompt-archive union finds no prompt ledger
+and the retrieval trace rebuild finds no transcripts; both pass once a session has written them. So
+a brand-new brain under a bare interpreter shows 7, and a used brain with the embedding packages
+shows 3. Any other failed step, or a traceback in the dream log under `~/.claude/dreaming/logs/`, is
+a real fault. (Measured on fresh macOS installs, 18 November and 11 December 2026.)
 
 `python ~/.claude/dreaming/hook_liveness.py` on a fresh install has two lines worth knowing. "Codex
 hooks not installed" means the installer ran without `--merge-codex`; Codex wiring is opt-in, and the
@@ -144,7 +144,7 @@ has run it both ways and found the same exit code and output, and a passing run 
 `hook_dispatch_allow.json`. Run it once the install is settled, and again after editing a hook; a hook
 changed since the last run drops back to its own process until then. Scheduling the dream and the graph
 jobs is separate: `scripts/schedule_brain.py` prints the plan, `--apply` writes the job files and `--apply --load` also starts them (see
-`docs/MACOS_INSTALL.md` and `docs/LINKING.md`). (Checked on a fresh Windows install, 11 December 2026.)
+`docs/MACOS_INSTALL.md` and `docs/LINKING.md`). (Checked on fresh Windows and macOS installs, 11 December 2026.)
 
 ## The math brain
 

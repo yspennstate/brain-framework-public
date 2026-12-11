@@ -152,12 +152,21 @@ operand rather than by a substring that could catch an unrelated process.
   mathematics senses, spread recall, the feeling-of-knowing probe, project memory, the prompt archive,
   the mailbox, the work timer, the waste sense, the push reminder.
 - **PreToolUse** guards the act about to happen: instincts again, danger mode, compute, the proof deny
-  gate, the sourced-memory gate, the mailbox, and on shell tools the push reminder.
-- **PostToolUse** learns from what happened: the error monitor on shell calls, coactivation logging and
-  spread recall on reads, the shell-script guard on edits.
+  gate, the sourced-memory gate, the mailbox, on shell tools the push reminder, and the running-script
+  guard (`running_script_edit_guard.py`), which refuses an in-place edit of a shell script that a live
+  bash process is executing. bash reads a script by byte offset, so such an edit makes the run resume
+  mid-line; the refusal says to copy, edit the copy and move it into place. It needs `psutil` and fails
+  open without it.
+- **PostToolUse** learns from what happened: the error monitor on shell calls, coactivation logging on
+  reads and on shell calls (an agent reads as many memories with `cat` and `grep` as with the Read tool),
+  spread recall on reads, the shell-script guard on edits, and read-time recognition
+  (`recognize_on_read.py`). Recognition scores the first 4,000 characters of a tool's output against the
+  memories with BM25 and, when one memory stands clearly above the rest, names it: "what you just read
+  resembles a scar the brain holds". It runs on Codex too, from the Codex template.
 - **Stop** closes the turn: conscience, claim check, report guards, retraction guard, reality monitor,
   resume checkpoint, work timer, and the summary hook that asks for a short account of what was asked
-  and what was done.
+  and what was done. Two Stop hooks run outside the dispatcher as their own entries,
+  `keep_working_after_compact.py` and `loop_keeper.py` (see COMPACTION.md).
 
 Two lanes are worth naming because they encode a lesson. The waste sense lists what a session has left
 running and asks the model to judge it; its Stop registration was removed on the day it was written,

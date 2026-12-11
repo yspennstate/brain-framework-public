@@ -131,7 +131,16 @@ its summary became a node, and how to rebuild it if not. `keep_working_after_com
 agent that writes a recap after compacting and stops while its tasks are still open: on the first
 `Stop` after a compaction, and only when the checklist holds open entries under that agent, it answers
 `{"decision": "block"}` and lists the open work. It fires once per compaction and never while a stop
-hook is already active. An agent with nothing left says so in one line and stops. `wake_cached.py`
+hook is already active. An agent with nothing left says so in one line and stops.
+
+`loop_keeper.py` (Claude Code only) keeps a `/loop` alive. A self-paced loop lives only as long as each
+turn re-arms its wakeup, and the turn after a compaction often ends on a recap without re-arming; a
+manual `/compact` starts no turn at all. The hook reads the session's transcript for crons and wakeups.
+On `SessionStart` after a compaction it tells the session whether its loop is still armed. On `Stop`
+it blocks once when the loop's last wakeup fired and was not re-armed, or when the session ran a loop,
+none is armed now and the task checklist still holds open entries under the session's agent id. It is
+silent when no loop ran, when a wakeup is pending, when the loop was stopped on purpose, and while a
+cron is alive. `wake_cached.py`
 answers `SessionStart` with source `compact` by handing back the wake text the session already
 received. Re-running the full wake after every compaction had stalled agents for 160 to 390 seconds
 each time.

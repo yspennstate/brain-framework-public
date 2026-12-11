@@ -179,6 +179,13 @@ A fresh install can warn that no dream or embedding audit has run yet; that is e
 Renaming that file makes every call through the dispatcher a silent no-op (hooks wired directly in
 `settings.json` still run). Put it back once the wiring is fixed.
 
+**The shadow error graph is off unless asked for.** Its four hooks (PreToolUse, PostToolUse,
+UserPromptSubmit, Stop) run only while `~/.claude/dreaming/error_graph_runtime/ENABLED` exists, in Claude
+Code through the dispatcher and in Codex through `error_graph_gate.py` or the same check in the hook line.
+Without the file an event costs one interpreter start. With it, the graph writes one SQLite file per
+session under `error_graph_runtime/sessions/` (several hundred MB a day on a busy machine) for a consumer
+that is not switched on by default. Files it has already written stay until you delete them.
+
 **Recall.** Once memories are in the memory folder, build the word and association indexes, then ask
 a question whose answer you can check in a memory file:
 

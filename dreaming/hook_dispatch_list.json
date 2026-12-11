@@ -75,7 +75,8 @@
             "-B",
             "{{DREAMING}}/error_graph_hook.py"
           ],
-          "timeout": 600
+          "timeout": 600,
+          "enabled_if": "~/.claude/dreaming/error_graph_runtime/ENABLED"
         }
       ]
     },
@@ -275,7 +276,8 @@
             "-B",
             "{{DREAMING}}/error_graph_hook.py"
           ],
-          "timeout": 600
+          "timeout": 600,
+          "enabled_if": "~/.claude/dreaming/error_graph_runtime/ENABLED"
         }
       ]
     },
@@ -642,7 +644,8 @@
             "-B",
             "{{DREAMING}}/error_graph_hook.py"
           ],
-          "timeout": 600
+          "timeout": 600,
+          "enabled_if": "~/.claude/dreaming/error_graph_runtime/ENABLED"
         }
       ]
     },
@@ -897,7 +900,8 @@
             "-B",
             "{{DREAMING}}/error_graph_hook.py"
           ],
-          "timeout": 600
+          "timeout": 600,
+          "enabled_if": "~/.claude/dreaming/error_graph_runtime/ENABLED"
         }
       ]
     },

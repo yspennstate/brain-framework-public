@@ -4,8 +4,8 @@
       {
         "hooks": [
           {
-            "command": "\"{{PYTHON}}\" -B -c \"import os,runpy,sys;os.environ['ERROR_GRAPH_MODE']='shadow';os.environ['ERROR_GRAPH_RUNTIME_HINT']='codex';p=bytes.fromhex('{{ERROR_GRAPH_HEX}}').decode('utf-8');sys.path.insert(0,p);runpy.run_path(os.path.join(p,'hook.py'),run_name='__main__')\"",
-            "commandWindows": "{{PYTHON}} -B {{DREAMING}}\\error_graph\\hook.py --hook-runtime codex",
+            "command": "\"{{PYTHON}}\" -B -c \"import os,runpy,sys;p=bytes.fromhex('{{ERROR_GRAPH_HEX}}').decode('utf-8');f=os.environ.get('ERROR_GRAPH_GATE_FLAG') or os.path.join(os.path.dirname(p),'error_graph_runtime','ENABLED');os.path.exists(f) or sys.exit(0);os.environ['ERROR_GRAPH_MODE']='shadow';os.environ['ERROR_GRAPH_RUNTIME_HINT']='codex';sys.path.insert(0,p);runpy.run_path(os.path.join(p,'hook.py'),run_name='__main__')\"",
+            "commandWindows": "{{PYTHON}} -B {{DREAMING}}\\error_graph_gate.py --hook-runtime codex",
             "timeout": 600,
             "type": "command"
           },
@@ -62,8 +62,8 @@
             "type": "command"
           },
           {
-            "command": "\"{{PYTHON}}\" -B -c \"import os,runpy,sys;os.environ['ERROR_GRAPH_MODE']='shadow';os.environ['ERROR_GRAPH_RUNTIME_HINT']='codex';p=bytes.fromhex('{{ERROR_GRAPH_HEX}}').decode('utf-8');sys.path.insert(0,p);runpy.run_path(os.path.join(p,'hook.py'),run_name='__main__')\"",
-            "commandWindows": "{{PYTHON}} -B {{DREAMING}}\\error_graph\\hook.py --hook-runtime codex",
+            "command": "\"{{PYTHON}}\" -B -c \"import os,runpy,sys;p=bytes.fromhex('{{ERROR_GRAPH_HEX}}').decode('utf-8');f=os.environ.get('ERROR_GRAPH_GATE_FLAG') or os.path.join(os.path.dirname(p),'error_graph_runtime','ENABLED');os.path.exists(f) or sys.exit(0);os.environ['ERROR_GRAPH_MODE']='shadow';os.environ['ERROR_GRAPH_RUNTIME_HINT']='codex';sys.path.insert(0,p);runpy.run_path(os.path.join(p,'hook.py'),run_name='__main__')\"",
+            "commandWindows": "{{PYTHON}} -B {{DREAMING}}\\error_graph_gate.py --hook-runtime codex",
             "timeout": 600,
             "type": "command"
           },
@@ -125,8 +125,8 @@
       {
         "hooks": [
           {
-            "command": "\"{{PYTHON}}\" -B -c \"import os,runpy,sys;os.environ['ERROR_GRAPH_MODE']='shadow';os.environ['ERROR_GRAPH_RUNTIME_HINT']='codex';p=bytes.fromhex('{{ERROR_GRAPH_HEX}}').decode('utf-8');sys.path.insert(0,p);runpy.run_path(os.path.join(p,'hook.py'),run_name='__main__')\"",
-            "commandWindows": "{{PYTHON}} -B {{DREAMING}}\\error_graph\\hook.py --hook-runtime codex",
+            "command": "\"{{PYTHON}}\" -B -c \"import os,runpy,sys;p=bytes.fromhex('{{ERROR_GRAPH_HEX}}').decode('utf-8');f=os.environ.get('ERROR_GRAPH_GATE_FLAG') or os.path.join(os.path.dirname(p),'error_graph_runtime','ENABLED');os.path.exists(f) or sys.exit(0);os.environ['ERROR_GRAPH_MODE']='shadow';os.environ['ERROR_GRAPH_RUNTIME_HINT']='codex';sys.path.insert(0,p);runpy.run_path(os.path.join(p,'hook.py'),run_name='__main__')\"",
+            "commandWindows": "{{PYTHON}} -B {{DREAMING}}\\error_graph_gate.py --hook-runtime codex",
             "timeout": 600,
             "type": "command"
           },
@@ -194,8 +194,8 @@
       {
         "hooks": [
           {
-            "command": "\"{{PYTHON}}\" -B -c \"import os,runpy,sys;os.environ['ERROR_GRAPH_MODE']='shadow';os.environ['ERROR_GRAPH_RUNTIME_HINT']='codex';p=bytes.fromhex('{{ERROR_GRAPH_HEX}}').decode('utf-8');sys.path.insert(0,p);runpy.run_path(os.path.join(p,'hook.py'),run_name='__main__')\"",
-            "commandWindows": "{{PYTHON}} -B {{DREAMING}}\\error_graph\\hook.py --hook-runtime codex",
+            "command": "\"{{PYTHON}}\" -B -c \"import os,runpy,sys;p=bytes.fromhex('{{ERROR_GRAPH_HEX}}').decode('utf-8');f=os.environ.get('ERROR_GRAPH_GATE_FLAG') or os.path.join(os.path.dirname(p),'error_graph_runtime','ENABLED');os.path.exists(f) or sys.exit(0);os.environ['ERROR_GRAPH_MODE']='shadow';os.environ['ERROR_GRAPH_RUNTIME_HINT']='codex';sys.path.insert(0,p);runpy.run_path(os.path.join(p,'hook.py'),run_name='__main__')\"",
+            "commandWindows": "{{PYTHON}} -B {{DREAMING}}\\error_graph_gate.py --hook-runtime codex",
             "timeout": 600,
             "type": "command"
           },

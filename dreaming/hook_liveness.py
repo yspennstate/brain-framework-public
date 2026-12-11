@@ -370,7 +370,8 @@ def main():
         # how a safety checker stops being read [[a_pass_needs_a_way_to_fail]].
         # 2026-10-29 (Mac): the canonical file (17 Oct) allows only NAMED standalone Stop entries beside the dispatcher
         # (the harness runs an event's hooks in parallel); an unknown sibling still fails. The Mac's is the keep-working gate.
-        _STANDALONE_STOP_OK = {"keep_working_after_compact.py", "keep_working_brain.py", "loop_keeper.py"}
+        _STANDALONE_STOP_OK = {"keep_working_after_compact.py", "keep_working_brain.py", "loop_keeper.py",
+                               "loop_rewake.py"}
         _dispatched = ("hook_dispatch.py" in _stop_order and
                        all(s == "hook_dispatch.py" or s in _STANDALONE_STOP_OK for s in _stop_order))
         if _dispatched:

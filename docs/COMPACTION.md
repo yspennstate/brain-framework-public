@@ -140,7 +140,18 @@ On `SessionStart` after a compaction it tells the session whether its loop is st
 it blocks once when the loop's last wakeup fired and was not re-armed, or when the session ran a loop,
 none is armed now and the task checklist still holds open entries under the session's agent id. It is
 silent when no loop ran, when a wakeup is pending, when the loop was stopped on purpose, and while a
-cron is alive. `wake_cached.py`
+cron is alive.
+
+`loop_rewake.py` covers the stalls no hook event reaches: a manual `/compact` with nothing armed, a
+tick that died before it re-armed, a wakeup that never fired. It runs as a background watcher, one per
+session, and when the session has been quiet long enough with a loop that nothing will fire again, it
+exits with code 2 and Claude Code hands its message to the model as a new turn. It skips headless
+sessions, a loop stopped on purpose and a pending wakeup, and with a live cron it waits until the session
+has been quiet for 45 minutes. It is not
+installed by default. The watcher only works as an `asyncRewake` hook: on a host that ignores that key
+it would hold the session at its first `Stop` until the hook's timeout. Add it by hand, beside
+`loop_keeper.py` under `Stop` and `SessionStart`, on a Claude Code that honours `asyncRewake`; the entry
+is in the script's docstring. Never add it to a Codex hooks file. `wake_cached.py`
 answers `SessionStart` with source `compact` by handing back the wake text the session already
 received. Re-running the full wake after every compaction had stalled agents for 160 to 390 seconds
 each time.
